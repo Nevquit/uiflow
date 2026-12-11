@@ -1,0 +1,89 @@
+# uiflow UI 回归 CI —— 复制到被测仓库的 .github/workflows/ui-regression.yml
+# 触发：push / PR 到 main（改分支见下方 branches）；也可在 Actions 页手动触发。
+# 只跑「已通过门禁①固化 + 门禁②放行」的用例（run_regression.py 内部筛选，草稿/未放行跳过）。
+#
+# 两种模式（改下面的 UIFLOW_TARGET_URL 与「启动被测服务」步骤）：
+#   A. 测线上：UIFLOW_TARGET_URL 留空，用例保持线上地址（如 www.wordpal.cloud）。
+#      代码 push 只当触发信号，不验证本次改动是否部署——适合线上冒烟。
+#   B. 测本次改动：在「启动被测服务」步骤起本地服务，UIFLOW_TARGET_URL 填该地址。
+#      uiflow 不修改用例文件，只把 target.url 覆盖后传给浏览器，fail-closed 不变。
+
+name: uiflow UI 回归
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ui-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 模式 B 填本地服务地址，如 http://127.0.0.1:8000/；模式 A 留空
+      UIFLOW_TARGET_URL: ""
+      # CI runner 没有 Edge，用 Playwright 自带 Chromium
+      UIFLOW_BROWSER_CHANNEL: chromium
+      # 失败时返回非零退出码，阻断 PR 合并；设 false 改为仅通知不阻断
+      UIFLOW_FAIL_ON_FAILED: "true"
+
+    steps:
+      - name: 检出被测仓库
+        uses: actions/checkout@v4
+
+      - name: 检出 uiflow（含已放行用例）
+        uses: actions/checkout@v4
+        with:
+          repository: Nevquit/uiflow
+          path: uiflow
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r uiflow/requirements.txt
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      # ---- 模式 B：启动被测服务（按你的项目改；模式 A 可整段删除）----
+      # - name: 启动被测服务
+      #   run: |
+      #     npm ci && npm run build &         # 换成你的启动命令
+      #     npx serve dist -l 8000 &
+      #     for i in $(seq 1 30); do          # 等可观测条件，不用固定 sleep
+      #       curl -sf http://127.0.0.1:8000/ && break
+      #       sleep 1
+      #     done
+
+      - name: 执行 UI 回归
+        working-directory: uiflow
+        run: python scripts/run_regression.py
+
+      - name: 上传报告与截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uiflow-report-${{ github.run_id }}
+          path: |
+            uiflow/reports/
+            uiflow/shots/
+          if-no-files-found: warn
+
+      - name: 汇总到 Job Summary
+        if: always()
+        run: |
+          echo "## uiflow UI 回归" >> $GITHUB_STEP_SUMMARY
+          LATEST=$(ls -1t uiflow/reports/ 2>/dev/null | head -1)
+          if [ -n "$LATEST" ]; then
+            echo "报告目录：\`uiflow/reports/$LATEST/\`" >> $GITHUB_STEP_SUMMARY
+            cat "uiflow/reports/$LATEST/"*.md 2>/dev/null >> $GITHUB_STEP_SUMMARY || true
+          else
+            echo "未生成报告（可能无已放行用例或环境失败）" >> $GITHUB_STEP_SUMMARY
+          fi

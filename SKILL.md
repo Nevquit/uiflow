@@ -1,6 +1,6 @@
 ---
 name: uiflow
-description: WorkBuddy 驱动的 UI 自动化测试工作台，覆盖「探索生成用例 → 人工固化 → 执行并出报告 → 人工审核 → 定时回归」五阶段。给出网址与凭证即可探索生成用例草稿，人工确认后由 WorkBuddy 执行并产出带截图的报告，审核放行后纳入 WorkBuddy 定时任务回归。附本地 HTML 工作流控制台，可查看/管理五阶段状态、用例与报告。当需要对 Web 应用做 UI 冒烟/回归测试、生成用例、执行测试、导出报告、配置定时回归或打开工作流页面时应使用此技能。
+description: WorkBuddy 驱动的 UI 自动化测试工作台，覆盖「探索生成用例 → 人工固化 → 执行并出报告 → 人工审核 → 定时回归」五阶段。给出网址与凭证即可探索生成用例草稿，人工确认后由 WorkBuddy 执行并产出带截图的报告，审核放行后纳入 WorkBuddy 定时任务回归。附本地 HTML 工作流控制台，可查看/管理五阶段状态、用例与报告；可接入 GitHub Actions 在代码 push/PR 时触发回归。当需要对 Web 应用做 UI 冒烟/回归测试、生成用例、执行测试、导出报告、配置定时回归、接入 CI 或打开工作流页面时应使用此技能。
 agent_created: true
 ---
 
@@ -26,6 +26,7 @@ agent_created: true
 | 「审核报告」「放行报告」 | 4 · 人工审核（门禁②） | 人工确认结果，写回放行标记 |
 | 「执行待回归用例」 | 5 · 定时回归 | 只跑已放行用例，报告归档 |
 | 「打开工作流页面」「查看测试看板」 | 控制台（W11） | 启动本地服务，浏览器打开 HTML 页面查看/管理五阶段 |
+| 「接入 CI」「代码变动触发测试」 | CI（W13） | 产出 GitHub Actions 模板，push/PR 触发跑已放行用例 |
 
 ## 五阶段流程
 
@@ -135,7 +136,9 @@ Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境
 - `scripts/render_report.py`：结果 JSON → Markdown + HTML，凭证脱敏、截图相对路径内嵌、四类归因（W08）。
 - `scripts/release_gate.py`：门禁②审核放行、回归用例筛选、放行状态判断（W09）。
 - `scripts/playwright_driver.py`：真实浏览器 driver——Playwright 系统 Edge、定位优先级、页面文字当数据、可注入 stabilize（W12）。
-- `scripts/run_regression.py`：阶段 5 定时回归入口——筛选已放行用例、驱动执行、出报告、连接抖动重试、fail-closed（W12）。
+- `scripts/run_regression.py`：阶段 5 定时回归 / CI 入口——筛选已放行用例、驱动执行、出报告、连接抖动重试、fail-closed（W12/W13）。
+- `scripts/ci_config.py`：CI 配置覆盖层——环境变量覆盖 target_url/channel、决定失败退出码，纯函数不改用例（W13）。
+- `assets/ci/ui-regression.yml`：GitHub Actions 模板——push/PR 触发、可选起本地服务、上传报告/截图 artifact、失败阻断（W13）。
 - `scripts/console_api.py`：HTML 控制台业务层——用例/报告聚合、执行/放行/固化入口，复用门禁校验（W11）。
 - `scripts/console_server.py`：本地控制台 HTTP 服务——只绑 127.0.0.1，操作放后台线程（W11）。
 - `assets/console/index.html`：五阶段工作流查看/管理单页，原生 JS 无 CDN（W11）。
@@ -145,4 +148,4 @@ Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境
 
 ## 当前状态
 
-已完成 W01–W10 + W11 控制台 + W12 试点，阶段 1–5 全部端到端跑通：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归入口。阶段 1 探索线有 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）；阶段 3 有 `playwright_driver.py`（Playwright 系统 Edge，可注入 stabilize 等异步渲染）；阶段 5 有 `run_regression.py` 无人值守入口（筛选已放行用例、连接抖动重试、fail-closed）；另有 W11 HTML 控制台（本地服务 + 单页查看/管理，操作复用门禁，只绑 127.0.0.1）。全量 **171 项单测通过**。WordPal 试点 `cases/wordpal-browse-books.yaml` 已 v4 固化并放行，真实浏览器执行 13 条断言全绿（`reports/PILOT-20261211-v4-final/`），已建 WorkBuddy automation 工作日 9:00 定时回归。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。
+已完成 W01–W10 + W11 控制台 + W12 试点 + W13 标准 CI，阶段 1–5 全部端到端跑通：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归入口。阶段 1 探索线有 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）；阶段 3 有 `playwright_driver.py`（Playwright 系统 Edge，可注入 stabilize 等异步渲染）；阶段 5 有 `run_regression.py` 无人值守入口（筛选已放行用例、连接抖动重试、fail-closed）；另有 W11 HTML 控制台（本地服务 + 单页查看/管理，操作复用门禁，只绑 127.0.0.1）。另有 W13 标准 CI 接入（`ci_config.py` 环境变量覆盖 target/channel + 失败退出码，`assets/ci/ui-regression.yml` 挂到被测仓库 push/PR，两种模式：测线上 / 起本地服务测本次改动，不改用例文件）。全量 **186 项单测通过**。WordPal 试点 `cases/wordpal-browse-books.yaml` 已 v4 固化并放行，真实浏览器执行 13 条断言全绿（`reports/PILOT-20261211-v4-final/`），已建 WorkBuddy automation 工作日 9:00 定时回归。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。

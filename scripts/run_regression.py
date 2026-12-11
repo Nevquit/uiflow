@@ -23,6 +23,7 @@ if str(SCRIPTS) not in sys.path:
 from release_gate import select_for_regression
 from runner import execute_case
 from render_report import render
+from ci_config import resolve_target_url, browser_channel, ci_exit_code, TARGET_URL_ENV
 
 
 def _load_cases(cases_dir: Path) -> list[dict]:
@@ -39,10 +40,13 @@ def _load_cases(cases_dir: Path) -> list[dict]:
     return cases
 
 
-def run(*, cases_dir, reports_dir, driver_factory, run_id=None, shots_root=None) -> dict:
+def run(*, cases_dir, reports_dir, driver_factory, run_id=None, shots_root=None,
+        target_url_override=None) -> dict:
     """执行一轮定时回归，返回结构化汇总。
 
     driver_factory: 可调用，接受关键字参数（case/target_url/stabilize），返回 driver。
+    target_url_override: 非空时覆盖用例的 target.url（CI 指向本地新代码服务），
+      只改传给 driver 的值，不改用例文件（fail-closed / 版本链由人工门禁独占）。
     """
     cases_dir = Path(cases_dir)
     reports_dir = Path(reports_dir)
@@ -51,6 +55,9 @@ def run(*, cases_dir, reports_dir, driver_factory, run_id=None, shots_root=None)
 
     all_cases = _load_cases(cases_dir)
     selected = select_for_regression(all_cases)
+    if target_url_override:
+        # 不改 case 本体；只在挑选后记录覆盖值供下面建 driver 使用
+        selected = [dict(c, _target_url_override=target_url_override) for c in selected]
     summary = {
         "run_id": run_id,
         "selected": [c.get("name") for c in selected],
@@ -64,7 +71,8 @@ def run(*, cases_dir, reports_dir, driver_factory, run_id=None, shots_root=None)
     for case in selected:
         name = case.get("name", "unnamed")
         try:
-            driver = driver_factory(case=case, target_url=(case.get("target") or {}).get("url", ""))
+            target_url = case.get("_target_url_override") or (case.get("target") or {}).get("url", "")
+            driver = driver_factory(case=case, target_url=target_url)
             try:
                 result = execute_case(case, driver, run_id, shots_root=str(shots_root))
             finally:
@@ -125,9 +133,10 @@ def _default_stabilize(page):
     return stabilize
 
 
-def _playwright_driver_factory(*, case, target_url, stabilize=None):
-    """默认 driver：系统 Edge（channel=msedge）+ stabilize 等异步渲染。
+def _playwright_driver_factory(*, case, target_url, stabilize=None, channel="msedge"):
+    """默认 driver：浏览器 channel 可配置（默认 msedge）+ stabilize 等异步渲染。
 
+    channel="chromium" 供 CI 用 Playwright 自带浏览器；"msedge" 用系统 Edge。
     Playwright 生命周期由模块级单例持有，close_tabs 只关页面（幂等），
     pw.stop() 延后到进程退出。原因：runner 与编排层都会调 close_tabs，
     若在 close_tabs 里 stop，第二次调用或后续截图会遇到 Event loop is closed。
@@ -138,7 +147,7 @@ def _playwright_driver_factory(*, case, target_url, stabilize=None):
     global _PW
     if _PW is None:
         _PW = sync_playwright().start()
-    browser = _PW.chromium.launch(channel="msedge", headless=True)
+    browser = _PW.chromium.launch(channel=channel, headless=True)
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     # 站点偶发 ERR_CONNECTION_CLOSED（限流/抖动）：给 goto 加可观测重试
     _orig_goto = page.goto
@@ -179,14 +188,34 @@ _PW = None
 
 
 def main():
-    """命令行入口：automation 里 python run_regression.py 直接跑。"""
+    """命令行入口：automation / CI 里 python run_regression.py 直接跑。
+
+    CI 环境变量（见 scripts/ci_config.py）：
+      UIFLOW_TARGET_URL       覆盖用例 target.url（测本地新代码服务时设）
+      UIFLOW_BROWSER_CHANNEL  msedge(默认) / chromium(CI runner)
+      UIFLOW_FAIL_ON_FAILED   false/0/no/off 可关掉失败非零退出（非阻断模式）
+    target_url 只覆盖传给 driver 的值，不改用例文件；退出码供 CI 标红/阻断合并。
+    """
+    import os
+
+    env = dict(os.environ)
     root = Path(__file__).resolve().parent.parent
+    channel = browser_channel(env)
+    target_url = (env.get(TARGET_URL_ENV) or "").strip() or None
+
+    def factory(*, case, target_url, stabilize=None):
+        return _playwright_driver_factory(
+            case=case, target_url=target_url, stabilize=stabilize, channel=channel
+        )
+
     summary = run(
         cases_dir=root / "cases",
         reports_dir=root / "reports",
-        driver_factory=_playwright_driver_factory,
+        driver_factory=factory,
+        target_url_override=target_url,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
+    raise SystemExit(ci_exit_code(summary, env))
 
 
 if __name__ == "__main__":

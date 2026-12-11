@@ -97,6 +97,27 @@ uiflow 不依赖 GitHub Actions：定时回归由 WorkBuddy 的定时任务（au
 
 用例里的 `regression.schedule` 是 5 段 cron 声明（供外部调度器或未来标准 CI 用，已做合法性校验），与 WorkBuddy 定时任务的 RRULE **不会自动同步**。用 WorkBuddy 定时回归时，以 automation 的周期设置为准；若两者要并存，需人工保持一致。
 
+## 接入标准 CI（代码变动触发）
+
+除 WorkBuddy 定时回归外，同一条执行链也能挂到 GitHub Actions：**push / PR 触发，跑已放行用例，报告归档，失败阻断合并**。模板在 `assets/ci/ui-regression.yml`，复制到被测仓库 `.github/workflows/` 即可用。
+
+与定时回归的关系：两者跑**同一份用例、同一个 `run_regression.py`**，只是触发源不同（定时 vs 代码事件）。CI 只负责执行末端——生成/固化/放行仍必须在 WorkBuddy 里人工完成（两道门禁进不了无人值守的 CI），CI 无权改用例文件。
+
+**两个必配的环境变量**（模板里已设好，按需改）：
+
+| 变量 | 作用 | 默认 |
+|---|---|---|
+| `UIFLOW_TARGET_URL` | 覆盖用例的 `target.url` | 空（用用例原地址） |
+| `UIFLOW_BROWSER_CHANNEL` | `msedge`（本机）/ `chromium`（CI runner） | `msedge` |
+| `UIFLOW_FAIL_ON_FAILED` | 失败时非零退出码阻断合并；`false` 改仅通知 | `true` |
+
+**两种模式**：
+
+- **测线上**：`UIFLOW_TARGET_URL` 留空。push 只当触发信号，验证线上站点没坏——用例和 target 都不用动，最简单。
+- **测本次改动**：在 workflow 的「启动被测服务」步骤起新代码服务，`UIFLOW_TARGET_URL` 填该地址（如 `http://127.0.0.1:8000/`）。uiflow 把覆盖后的地址传给浏览器，**不改用例文件**（fail-closed / 版本链保持不变），这才是真正验证"这次提交"。
+
+关键实现：`scripts/ci_config.py` 的 `resolve_target_url()` 只决定"用哪个地址"、`browser_channel()` 校验 channel 合法性、`ci_exit_code()` 决定进程退出码——全是纯函数、有单测（`tests/test_ci_config.py`）。CI 的 target 覆盖通过 `run_regression.run(target_url_override=...)` 注入，已有测试证明用例文件不被改动。
+
 ## HTML 工作流控制台（查看 / 管理）
 
 想要一个能打开的页面看流水线状态、用例、报告，不用手写提示词时，用本地控制台：
@@ -118,6 +139,7 @@ uiflow/
 ├── SKILL.md                   # 技能入口：触发语 + 五阶段流程
 ├── references/                # 规范文档（按需加载）
 ├── assets/console/index.html  # HTML 工作流控制台（查看/管理五阶段）
+├── assets/ci/ui-regression.yml # GitHub Actions CI 模板（push/PR 触发）
 ├── scripts/                   # 确定性脚本（用例校验、报告渲染、初始化、控制台 API/服务）
 ├── cases/                     # 示例用例
 ├── tests/                     # 单元测试
@@ -162,11 +184,11 @@ python -m pytest -q
 
 ## 开发状态
 
-项目按工作切片推进，当前完成 **W01–W10**（仓库骨架、规范、schema、探索生成、录制、两道门禁、执行、报告、定时回归），并补齐：阶段 1 探索线 `Explorer` 记录器（W04b，**W12** WordPal 线上试点五阶段端到端跑通、13 条断言全绿、Playwright 真实 driver + 抗抖动回归入口）、**W11** HTML 工作流控制台。全量 **171 项单测**在虚拟环境中通过。路线见下方：
+项目按工作切片推进，当前完成 **W01–W10**（仓库骨架、规范、schema、探索生成、录制、两道门禁、执行、报告、定时回归），并补齐：阶段 1 探索线 `Explorer` 记录器（W04b）；**W12** WordPal 线上试点五阶段端到端跑通、13 条断言全绿、Playwright 真实 driver + 抗抖动回归入口；**W11** HTML 工作流控制台；**W13** 标准 CI 接入（GitHub Actions 模板 + 环境变量覆盖 target/channel + 失败退出码）。全量 **186 项单测**在虚拟环境中通过。路线见下方：
 
 - P0：仓库骨架 → 用例生成 → 固化门禁 → 执行报告 → 审核门禁 → WordPal 试点 ✅
 - P1：定时回归（WorkBuddy automation）✅ 已配置（工作日 9:00）；手动入口 `scripts/run_regression.py`
-- P2：HTML 控制台 ✅（本地服务 + 单页查看/管理）；归因深化仍在后续
+- P2：HTML 控制台 ✅（本地服务 + 单页查看/管理）；标准 CI 接入 ✅（W13）；归因深化仍在后续
 
 ## License
 
