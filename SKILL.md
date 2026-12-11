@@ -64,12 +64,17 @@ agent_created: true
 
 ### 阶段 3 · 执行并生成报告
 
-1. 读取已固化用例，按步骤驱动浏览器执行。
-2. 每步立即写状态与截图路径（落 `shots/<runId>/`），逐条写断言明细（期望/实际/结果/证据）。
-3. 调用 `scripts/render_report.py` 产出 Markdown（可 diff）+ HTML（截图相对路径内嵌）。
-4. 报告状态「报告待审」，等待阶段 4。
+触发语：「执行测试」+ 已固化用例路径。WorkBuddy 驱动浏览器逐步执行。
 
-执行纪律见 `references/conventions.md`；安全边界见 `references/safety.md`。
+**执行步骤**：
+
+1. **执行门禁**：读用例后先调 `scripts/runner.py` 的 `execute_case()`——它内部先 `assert_can_execute()`，草稿或未固化用例直接拒绝。
+2. **逐步执行**：由 WorkBuddy 把浏览器驱动注入 `execute_case()`（driver 需实现 `perform`/`check`/`screenshot`/`close_tabs`）。按用例步骤顺序执行动作，每步先截图再校验预期；截图实际写 `shots/<runId>/<stepId>.png`，结果中只记相对路径（报告可随目录移动）。
+3. **断言明细**：逐条记录 `type`/`expected`/`actual`/`result`/`confidence`/`evidence`。任一断言失败则本次运行 `status=failed`。视觉断言（C 级）只作证据，不作为通过条件（见 `references/conventions.md`）。
+4. **收尾清理**：`execute_case()` 在 `finally` 中关闭受控标签页，即使中途异常也清理；把本次启动的端口通过 `started_ports` 传入，写入 `cleanup.stopped_ports` 供关闭。执行前已在运行的服务保持原状。
+5. **生成报告**：把运行结果 JSON 交给 `scripts/render_report.py`（W08）产出 Markdown（可 diff）+ HTML（截图相对路径内嵌）；报告状态「报告待审」，等待阶段 4。
+
+Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境」）。执行纪律见 `references/conventions.md`；安全边界见 `references/safety.md`。
 
 ### 阶段 4 · 人工审核报告（门禁②）
 
@@ -96,6 +101,7 @@ agent_created: true
 - `scripts/case_schema.py`：用例结构校验（W03）。
 - `scripts/draft_case.py`：探索轨迹 → 草稿用例组装、默认可信度补全、明文凭证拦截（W04）。
 - `scripts/review_gate.py`：门禁①固化、执行门禁校验、改动生成新版本并取消放行（W06）。
+- `scripts/runner.py`：执行编排——逐步驱动、截图路径、断言明细、收尾清理（W07）。
 - `scripts/render_report.py`：结果 JSON → Markdown + HTML。
 - `scripts/init_workbench.py`：Page 与数据表初始化（可选 GUI 时读）。
 - `cases/`：草稿与固化用例。
@@ -103,4 +109,4 @@ agent_created: true
 
 ## 当前状态
 
-已完成 W01–W04、W06：仓库骨架、规范文档、用例模板与 schema 校验、探索生成流程、固化门禁①。阶段 1 探索生成路径、阶段 2 固化门禁可用（录制增强见 W05）；阶段 3–5 的细节与脚本随 W07–W12 补全。
+已完成 W01–W04、W06、W07：仓库骨架、规范文档、用例模板与 schema 校验、探索生成流程、固化门禁①、执行流程。阶段 1–3 可用（录制增强见 W05、报告渲染见 W08）；阶段 4–5 的细节与脚本随 W08–W12 补全。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。

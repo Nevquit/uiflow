@@ -76,6 +76,29 @@ uiflow/
 - WorkBuddy 及其内置浏览器连接器。
 - 登录态/插件场景需安装 WorkBuddy 浏览器扩展（外接模式）。
 - 凭证放在本地 env，只在配置中引用路径与掩码变量名，不写入仓库。
+- Python 3.10+（脚本与单测运行在虚拟环境中，见下）。
+
+## 开发环境（虚拟环境）
+
+所有 Python 脚本与单元测试都在项目虚拟环境中运行，不依赖系统 Python，避免污染全局依赖。
+
+```bash
+# 一次性创建虚拟环境（.venv/ 已在 .gitignore 中，不入库）
+python -m venv .venv
+
+# 激活（Windows PowerShell / Git Bash）
+.venv\Scripts\activate        # PowerShell
+source .venv/Scripts/activate # Git Bash
+
+# 安装依赖
+pip install -r requirements.txt
+
+# 运行全部单测
+python -m pytest -q
+```
+
+也可不激活、直接用虚拟环境解释器：`./.venv/Scripts/python.exe -m pytest -q`。
+若 pip 拉取失败，检查本机代理设置（本开发环境代理端口为 7897）。
 
 ## 已知边界
 
@@ -85,7 +108,7 @@ uiflow/
 
 ## 开发状态
 
-项目按工作切片推进，当前完成 **W01（仓库骨架）、W02（核心规范）、W03（用例模板 + schema 校验）**。路线见下方：
+项目按工作切片推进，当前完成 **W01（仓库骨架）、W02（核心规范）、W03（用例模板 + schema 校验）、W04（探索生成）、W06（固化门禁）、W07（执行流程）**。路线见下方：
 
 - P0：仓库骨架 → 用例生成 → 固化门禁 → 执行报告 → 审核门禁 → WordPal 试点
 - P1：定时回归（WorkBuddy automation）
