@@ -1,0 +1,96 @@
+name: WordPal 教材库只读浏览
+status: draft
+target:
+  url: https://www.wordpal.cloud/
+  ports: []
+  prerequisites:
+  - 线上服务 https://www.wordpal.cloud 可访问
+variables: {}
+steps:
+- id: open_home
+  action: navigate
+  expect:
+  - type: title_contains
+    value: 词伴.WordPal
+    confidence: Observed
+  - type: visible
+    value: 把单词真正记进脑子里
+    confidence: Observed
+  to: '{{target.url}}'
+  target:
+    strategy: url
+  evidence: 'IAB: title=词伴.WordPal, hero banner 可见'
+- id: goto_books
+  action: click
+  expect:
+  - type: url_contains
+    value: '#/books'
+    confidence: Observed
+  - type: visible
+    value: 搜索教材名称 / 副标题
+    confidence: Observed
+  target:
+    strategy: role+name
+    role: link
+    name: 浏览教材库
+  evidence: 'IAB: #/books 页有搜索框与教材列表'
+- id: see_book_list
+  action: check
+  expect:
+  - type: visible
+    value: 英语词汇本 - CET4 词汇
+    confidence: Observed
+  - type: visible
+    value: 公开
+    confidence: Observed
+  target:
+    strategy: text
+    value: 英语词汇本 - CET4 词汇
+  evidence: 'IAB: 教材库三条教材，CET4 词汇标公开/官方'
+- id: open_detail
+  action: click
+  expect:
+  - type: url_contains
+    value: '#/book/'
+    confidence: Observed
+  - type: visible
+    value: 英语 八年级上册（外研版·2024）
+    confidence: Observed
+  - type: visible
+    value: 'Unit 1: This is me'
+    confidence: Observed
+  target:
+    strategy: role+name
+    role: button
+    name: 查看详情
+  evidence: 'IAB: 教材详情页显示书名与只读目录 Unit 1/2/3'
+- id: read_only_notice
+  action: check
+  expect:
+  - type: visible
+    value: 私有教材仅展示只读目录，申请访问与学习需要注册。
+    confidence: Observed
+  target:
+    strategy: text
+    value: 私有教材仅展示只读目录
+  evidence: 'IAB: 详情页明确只读目录提示'
+- id: search_book
+  action: fill
+  expect:
+  - type: visible
+    value: 英语词汇本 - CET4 词汇
+    confidence: Unknown
+  target:
+    strategy: placeholder
+    value: 搜索教材名称 / 副标题…
+  value: CET4
+  evidence: 搜索框已观察到；输入后的结果集本次未执行验证
+pending_human:
+- search_book
+cleanup:
+  close_tabs: true
+  stop_ports_started_by_run: true
+regression:
+  enabled: false
+  schedule: 0 9 * * 1-5
+  enabled_after_report: ''
