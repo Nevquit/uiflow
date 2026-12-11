@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>uiflow 控制台</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1f2430;--muted:#6b7280;--border:#e3e6eb;--blue:#2563eb;--blue-soft:#eaf0ff;--amber:#b45309;--amber-soft:#fef3c7;--green:#15803d;--green-soft:#dcfce7;--red:#b91c1c;--red-soft:#fee2e2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:22px;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px}
+h2{font-size:16px;margin:0 0 16px;font-weight:600}
+.flow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.stage{flex:1;min-width:150px;border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:#fafbfc}
+.stage .n{font-size:12px;color:var(--muted)}
+.stage .t{font-weight:600;margin:2px 0 6px}
+.stage .v{font-size:13px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500}
+.b-blue{background:var(--blue-soft);color:var(--blue)}
+.b-amber{background:var(--amber-soft);color:var(--amber)}
+.b-green{background:var(--green-soft);color:var(--green)}
+.b-red{background:var(--red-soft);color:var(--red)}
+.b-gray{background:#eef0f3;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--muted);font-weight:500}
+tr:last-child td{border-bottom:none}
+button{border:1px solid var(--border);background:#fff;color:var(--fg);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+button:hover{border-color:var(--blue);color:var(--blue)}
+button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.primary:hover{opacity:.9;color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:12px}
+.empty{color:var(--muted);padding:18px 0;text-align:center}
+.mask{position:absolute;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:10}
+.mask.show{display:flex}
+.modal{background:#fff;border-radius:12px;padding:24px;width:min(440px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.15)}
+.modal h3{margin:0 0 12px;font-size:17px}
+.modal p{color:var(--muted);margin:0 0 14px}
+.modal input{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;margin-bottom:16px}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px}
+pre{background:#f7f8fa;border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;max-height:420px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+.toast{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:var(--fg);color:#fff;padding:10px 18px;border-radius:8px;z-index:20;display:none;font-size:13px}
+.toast.show{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>uiflow 控制台</h1>
+<p class="sub">查看五阶段工作流状态，触发回归，审核放行 · 数据实时读取本地 cases/ 与 reports/</p>
+
+<div class="card">
+  <div class="toolbar"><h2>工作流状态</h2><button id="refreshTop">刷新</button></div>
+  <div class="flow" id="flow"></div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <h2>定时回归</h2>
+    <button class="primary" id="runBtn">运行一轮已放行用例</button>
+  </div>
+  <div id="runState" class="sub" style="margin:0">空闲</div>
+</div>
+
+<div class="card">
+  <h2>用例</h2>
+  <table>
+    <thead><tr><th>名称</th><th>文件</th><th>版本</th><th>状态</th><th>放行</th><th>步骤</th><th>待补全</th><th>操作</th></tr></thead>
+    <tbody id="casesBody"></tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>报告</h2>
+  <table>
+    <thead><tr><th>运行 ID</th><th>状态</th><th>用例</th><th>版本</th><th>断言</th><th>操作</th></tr></thead>
+    <tbody id="reportsBody"></tbody>
+  </table>
+</div>
+</div>
+
+<div class="mask" id="mask"><div id="modalHost"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
+async function api(path,opts){const r=await fetch(path,opts);const d=await r.json();if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d}
+function post(path,body){return api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+
+let casesCache=[], reportsCache=[];
+
+async function loadFlow(){const s=await api('/api/workflow');
+  const stages=[
+    {n:'阶段 1',t:'探索生成',v:s.draft+' 份草稿',c:'b-blue'},
+    {n:'阶段 2',t:'人工固化',v:s.solid+' 份已固化',c:'b-amber'},
+    {n:'阶段 3',t:'执行报告',v:reportsCache.length+' 份报告',c:'b-blue'},
+    {n:'阶段 4',t:'审核放行',v:s.released+' 份已放行',c:'b-amber'},
+    {n:'阶段 5',t:'定时回归',v:'工作日 9:00',c:'b-blue'},
+  ];
+  $('#flow').innerHTML=stages.map(x=>`<div class="stage"><div class="n">${x.n}</div><div class="t">${x.t}</div><div class="v"><span class="badge ${x.c}">${esc(x.v)}</span></div></div>`).join('');
+}
+
+async function loadCases(){casesCache=await api('/api/cases');
+  $('#casesBody').innerHTML=casesCache.length?casesCache.map(c=>{
+    const st=c.status==='solid'?'<span class="badge b-green">solid</span>':'<span class="badge b-gray">'+esc(c.status)+'</span>';
+    const rel=c.released?'<span class="badge b-green">已放行</span>':'<span class="badge b-gray">未放行</span>';
+    return `<tr><td>${esc(c.name)}</td><td>${esc(c.file)}</td><td>v${esc(c.version)}</td><td>${st}</td><td>${rel}</td><td>${c.steps}</td><td>${(c.pending_human||[]).map(esc).join(', ')||'—'}</td>
+    <td class="actions"><button onclick="viewCase('${esc(c.file)}')">查看</button>${c.status==='solid'&&!c.released?'<button onclick="openRelease(\''+esc(c.file)+'\')">放行</button>':''}${c.status==='draft'?'<button onclick="openSolidify(\''+esc(c.file)+'\')">固化</button>':''}</td></tr>`;
+  }).join(''):'<tr><td colspan="8" class="empty">暂无用例</td></tr>';
+}
+
+async function loadReports(){reportsCache=await api('/api/reports');
+  $('#reportsBody').innerHTML=reportsCache.length?reportsCache.map(r=>{
+    const st=r.status==='passed'?'<span class="badge b-green">passed</span>':'<span class="badge b-red">failed</span>';
+    const ar=(r.passed??0)+'/'+(r.assertions??0);
+    return `<tr><td>${esc(r.run_id)}</td><td>${st}</td><td>${esc(r.case_name)}</td><td>v${esc(r.case_version??'-')}</td><td>${ar}</td><td class="actions"><button onclick="viewReport('${esc(r.run_id)}')">查看</button></td></tr>`;
+  }).join(''):'<tr><td colspan="6" class="empty">暂无报告</td></tr>';
+}
+
+async function refreshAll(){await Promise.all([loadReports(),loadCases()]);await loadFlow()}
+
+function showModal(html){$('#modalHost').innerHTML='<div class="modal">'+html+'</div>';$('#mask').classList.add('show')}
+function hideModal(){$('#mask').classList.remove('show');$('#modalHost').innerHTML=''}
+$('#mask').addEventListener('click',e=>{if(e.target===$('#mask'))hideModal()});
+
+async function viewCase(file){try{const c=await api('/api/case?file='+encodeURIComponent(file));
+  showModal(`<h3>用例 · ${esc(c.name)}</h3><p>状态 ${esc(c.status)} · 版本 v${esc(c.version)} · 目标 ${esc((c.target||{}).url)}</p><pre>${esc(JSON.stringify(c,null,2))}</pre><div class="acts"><button onclick="hideModal()">关闭</button></div>`);
+}catch(e){toast(e.message)}}
+
+async function viewReport(runId){try{const r=await api('/api/report?run_id='+encodeURIComponent(runId));
+  const rows=(r.steps||[]).map(s=>`<b>${esc(s.id)}</b>: `+(s.assertions||[]).map(a=>(a.result?'✓ ':'✗ ')+esc(a.type)).join('  ')).join('<br>');
+  const body=rows?`<div style="font-size:13px;line-height:1.9">${rows}</div>`:`<pre>${esc(JSON.stringify(r,null,2))}</pre>`;
+  showModal(`<h3>报告 · ${esc(runId)}</h3><p>状态 ${esc(r.status)} · 用例 ${esc((r.case||{}).name)} v${esc((r.case||{}).version)}</p>${body}<div class="acts" style="margin-top:16px"><button onclick="hideModal()">关闭</button></div>`);
+}catch(e){toast(e.message)}}
+
+function openRelease(file){
+  const c=casesCache.find(x=>x.file===file);
+  const passed=reportsCache.filter(r=>r.status==='passed'&&r.case_name===(c||{}).name&&r.case_version===(c||{}).version);
+  const opts=passed.map(r=>`<option value="${esc(r.run_id)}">${esc(r.run_id)}</option>`).join('');
+  if(!opts){toast('该用例没有匹配的通过报告，无法放行');return}
+  showModal(`<h3>门禁② · 审核放行</h3><p>用例 <b>${esc(file)}</b> v${esc(c.version)}。请确认已阅读对应报告，放行后进入定时回归。</p>
+    <select id="relRun" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;margin-bottom:12px">${opts}</select>
+    <input id="relReviewer" placeholder="审核人（必填）">
+    <div class="acts"><button onclick="hideModal()">取消</button><button class="primary" onclick="doRelease('${esc(file)}')">确认放行</button></div>`);
+}
+async function doRelease(file){const run_id=$('#relRun').value,reviewer=$('#relReviewer').value.trim();
+  if(!reviewer){toast('审核人必填');return}
+  try{const r=await post('/api/release',{file,run_id,reviewer});toast('已放行 v'+r.version);hideModal();await refreshAll()}
+  catch(e){toast('放行失败: '+e.message)}
+}
+
+function openSolidify(file){showModal(`<h3>门禁① · 固化用例</h3><p>用例 <b>${esc(file)}</b>。固化前须补全所有 Unknown 预期、授权写操作，通常由 Agent 在对话中完成。此处仅确认触发。</p>
+  <div class="acts"><button onclick="hideModal()">取消</button><button class="primary" onclick="doSolidify('${esc(file)}')">确认固化</button></div>`)}
+async function doSolidify(file){try{const r=await post('/api/solidify',{file});toast('已固化 v'+r.version);hideModal();await refreshAll()}
+  catch(e){toast('固化失败: '+e.message+'（如仍有 Unknown 预期需先在对话中补全）')}}
+
+async function pollRun(){const s=await api('/api/run/status');
+  if(s.running){$('#runState').textContent='运行中…';setTimeout(pollRun,2500);return}
+  if(s.error){$('#runState').textContent='失败: '+s.error;toast('回归失败');return}
+  if(s.last){$('#runState').textContent='上次: '+s.last.run_id+' · '+s.last.overall;await refreshAll()}
+}
+$('#runBtn').onclick=async()=>{try{const r=await post('/api/run',{});toast(r.message);$('#runState').textContent='已启动…';setTimeout(pollRun,1200)}catch(e){toast(e.message)}};
+$('#refreshTop').onclick=refreshAll;
+
+refreshAll().catch(e=>toast('加载失败: '+e.message));
+</script>
+</body>
+</html>
