@@ -24,6 +24,10 @@ WorkBuddy 驱动的 UI 自动化测试工作台。给一个网址和凭证引用
 | 4 人工审核 | 人 | 放行标记 |
 | 5 定时回归 | WorkBuddy | 回归报告历史 |
 
+## 操作指南
+
+想从零按完整五阶段走一遍，直接看 [OPERATION-GUIDE.md](OPERATION-GUIDE.md)。指南覆盖安装、探索生成、固化门禁、执行报告、审核放行、定时回归、GitHub Actions、HTML 控制台与收尾纪律。
+
 ## 安装
 
 1. Clone 到 WorkBuddy skills 目录（用户级，跨项目可用）：
@@ -178,7 +182,7 @@ python -m pytest -q
 
 ## 已知边界
 
-- 无 push/PR 事件触发；回归由 WorkBuddy 定时任务 + 对话触发。
+- WorkBuddy 侧无 push/PR webhook；回归由定时任务 + 对话触发。若需代码事件触发，用 W13 的 GitHub Actions 模板（`assets/ci/ui-regression.yml`）。
 - 回归依赖本机：需开机、WorkBuddy 运行、目标服务就绪。
 - HTML 控制台只绑本机、不唤起 Agent：能查看状态并触发「执行/放行」（复用门禁），但**探索生成草稿**仍需对话让 Agent 用浏览器完成。
 
@@ -187,7 +191,7 @@ python -m pytest -q
 项目按工作切片推进，当前完成 **W01–W10**（仓库骨架、规范、schema、探索生成、录制、两道门禁、执行、报告、定时回归），并补齐：阶段 1 探索线 `Explorer` 记录器（W04b）；**W12** WordPal 线上试点五阶段端到端跑通、13 条断言全绿、Playwright 真实 driver + 抗抖动回归入口；**W11** HTML 工作流控制台；**W13** 标准 CI 接入（GitHub Actions 模板 + 环境变量覆盖 target/channel + 失败退出码）。全量 **186 项单测**在虚拟环境中通过。路线见下方：
 
 - P0：仓库骨架 → 用例生成 → 固化门禁 → 执行报告 → 审核门禁 → WordPal 试点 ✅
-- P1：定时回归（WorkBuddy automation）✅ 已配置（工作日 9:00）；手动入口 `scripts/run_regression.py`
+- P1：定时回归（WorkBuddy automation）✅ 已实现，按使用方本地按需创建；手动入口 `scripts/run_regression.py`
 - P2：HTML 控制台 ✅（本地服务 + 单页查看/管理）；标准 CI 接入 ✅（W13）；归因深化仍在后续
 
 ## License

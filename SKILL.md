@@ -117,7 +117,7 @@ Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境
 3. **归档历史**：报告按用例 ID + 版本 + 运行时间可查；定时无人值守，结果不主动推送，下次对话说「查看最近的回归报告」汇总，或直接看 `reports/` 目录。
 4. **不改资产**：定时回归只读用例、只写报告，不得修改用例的固化版本或放行标记。回归失败只记录与归因，修复须回到阶段 3~4 由人工走门禁②。
 
-**边界**：无 push/PR 事件触发（需 webhook 桥，不在本技能范围）；依赖本机开机、WorkBuddy 运行、目标服务就绪。用例 `regression.schedule`（5 段 cron）与 WorkBuddy 定时任务的 RRULE 不自动同步，以 automation 设置为准。
+**边界**：WorkBuddy 自动化本身不监听 push/PR webhook；若需代码事件触发，用 `assets/ci/ui-regression.yml` 接入 GitHub Actions（W13）。两者依赖本机开机、WorkBuddy 运行、目标服务就绪（CI 模式依赖 runner）。用例 `regression.schedule`（5 段 cron）与 WorkBuddy 定时任务的 RRULE 不自动同步，以 automation 设置为准。
 
 ## 资源目录
 
@@ -142,10 +142,9 @@ Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境
 - `scripts/console_api.py`：HTML 控制台业务层——用例/报告聚合、执行/放行/固化入口，复用门禁校验（W11）。
 - `scripts/console_server.py`：本地控制台 HTTP 服务——只绑 127.0.0.1，操作放后台线程（W11）。
 - `assets/console/index.html`：五阶段工作流查看/管理单页，原生 JS 无 CDN（W11）。
-- `scripts/init_workbench.py`：Page 与数据表初始化（可选 GUI 时读）。
 - `cases/`：草稿与固化用例。
 - `tests/`：pytest 单测（schema、草稿组装、录制/探索、门禁、执行、报告、driver、回归编排）。
 
 ## 当前状态
 
-已完成 W01–W10 + W11 控制台 + W12 试点 + W13 标准 CI，阶段 1–5 全部端到端跑通：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归入口。阶段 1 探索线有 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）；阶段 3 有 `playwright_driver.py`（Playwright 系统 Edge，可注入 stabilize 等异步渲染）；阶段 5 有 `run_regression.py` 无人值守入口（筛选已放行用例、连接抖动重试、fail-closed）；另有 W11 HTML 控制台（本地服务 + 单页查看/管理，操作复用门禁，只绑 127.0.0.1）。另有 W13 标准 CI 接入（`ci_config.py` 环境变量覆盖 target/channel + 失败退出码，`assets/ci/ui-regression.yml` 挂到被测仓库 push/PR，两种模式：测线上 / 起本地服务测本次改动，不改用例文件）。全量 **186 项单测通过**。WordPal 试点 `cases/wordpal-browse-books.yaml` 已 v4 固化并放行，真实浏览器执行 13 条断言全绿（`reports/PILOT-20261211-v4-final/`），已建 WorkBuddy automation 工作日 9:00 定时回归。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。
+已完成 W01–W10 + W11 控制台 + W12 试点 + W13 标准 CI，阶段 1–5 全部端到端跑通：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归入口。阶段 1 探索线有 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）；阶段 3 有 `playwright_driver.py`（Playwright 系统 Edge，可注入 stabilize 等异步渲染）；阶段 5 有 `run_regression.py` 无人值守入口（筛选已放行用例、连接抖动重试、fail-closed）；另有 W11 HTML 控制台（本地服务 + 单页查看/管理，操作复用门禁，只绑 127.0.0.1）。另有 W13 标准 CI 接入（`ci_config.py` 环境变量覆盖 target/channel + 失败退出码，`assets/ci/ui-regression.yml` 挂到被测仓库 push/PR，两种模式：测线上 / 起本地服务测本次改动，不改用例文件）。全量 **186 项单测通过**。WordPal 试点 `cases/wordpal-browse-books.yaml` 已 v4 固化并放行，真实浏览器执行曾达 13 条断言全绿；定时回归的 automation 按使用方本地按需创建。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。从零完整操作见 `OPERATION-GUIDE.md`。
