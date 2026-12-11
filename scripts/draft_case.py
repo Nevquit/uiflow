@@ -10,6 +10,8 @@
 import copy
 from pathlib import Path
 
+from case_schema import is_write_step
+
 # 明文凭证字段：出现在 variables 中即拒绝，只允许 *_env 引用
 _PLAINTEXT_SECRET_KEYS = {"password", "passwd", "pwd", "secret", "token", "apikey", "api_key"}
 
@@ -70,6 +72,10 @@ def build_draft_case(
     _reject_plaintext_secrets(variables)
 
     normalized_steps, pending = _normalize_expects(steps)
+    # 写操作默认标未授权（fail-closed），须门禁①人工写入 authorized: true（P7）
+    for step in normalized_steps:
+        if isinstance(step, dict) and is_write_step(step):
+            step.setdefault("authorized", False)
 
     return {
         "name": name,

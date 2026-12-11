@@ -43,6 +43,8 @@ steps:
   - id: submit-login
     name: 提交登录
     action: click
+    write: true               # 登录提交属写操作，须在门禁①人工授权
+    authorized: false         # 草稿默认未授权；人工确认后改为 true 才能固化执行
     target: { role: button, name: 登录 }
     expect:
       - type: visible

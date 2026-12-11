@@ -58,7 +58,7 @@ agent_created: true
 3. **固化**：把人工补全交给 `scripts/review_gate.py` 的 `solidify(case, resolutions=...)` —— 它写入补全、复检全部预期、通过则产出 `status=solid`、`version=v1`、`pending_human=[]` 的用例，并回写 `cases/`。
 4. **执行门禁**：任何执行前调用 `assert_can_execute(case)` 校验；草稿或未固化用例直接拒绝，不得入队。`is_executable()`（W04）用于快速判断，两者一致。
 5. **改动生成新版本**：已固化用例被修改时，用 `revise(case, changes=...)` 产出新版本（version+1）、状态回退草稿、取消门禁②放行（`regression.enabled=false`、`enabled_after_report` 清空），须重新走门禁①（及后续门禁②）。不静默覆盖原用例。
-6. **写操作授权**：含写操作的步骤须在本工序由人工明确标注"已授权"；未标注的写步骤在执行阶段被拒绝（见 `references/safety.md`）。
+6. **写操作授权**：写操作步骤（`action` 属 submit/create/delete/update/upload/send/pay/publish/remove/post，或步骤带 `write: true`）在草稿中默认 `authorized: false`。人工在本工序确认后，通过 `solidify(case, resolutions=..., authorizations={step_id: true})` 写入授权。未获授权的写步骤在固化时即被拒绝，无法进入执行（见 `references/safety.md`）；用例被 `revise()` 改动后授权自动失效，须重新授权。
 
 **门禁**：本阶段只有人工能确认固化；Agent 不得自行把草稿标记为 solid。
 

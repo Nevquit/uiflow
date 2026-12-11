@@ -3,7 +3,7 @@
 审查范围：`scripts/` 下 6 个脚本（W03/W04/W06/W07/W08/W09）+ 跨模块状态契约。
 审查日期：2026-12-11。方式：通读 + 运行时验证（只读，未改代码）。
 结论：**5 个真实缺陷（P1–P5）+ 2 个规范缺口（P7/P8）**，均已用运行时脚本复现。
-修复进度：P1–P5 已修复（见下方「修复记录」）；P7、P8 待并入 W10。
+修复进度：**P1–P5、P7、P8 全部已修复**（见下方「修复记录」）。审查发现的 7 处问题已全部闭环。
 
 ---
 
@@ -126,6 +126,10 @@
   - P3：`validate_case()` 强制成品用例每个 expect 显式带 confidence（草稿仍由 `draft_case` 补 `Unknown`），并拒绝非映射的 expect 元素。
   - P5：`runner.execute_case()` 统一 driver 契约——截图路径始终为绝对路径，未传 `shots_root` 时默认当前工作目录；结果里仍记相对路径供报告使用。
   - 验证：追加 4 条测试（release×2、schema×1、runner×1），全量 86 passed；运行时复核三条问题均反转。
+- **2026-12-11 · P7 + P8（第三批，低危，已闭环）**：
+  - P7：引入写操作判定 `is_write_step()`（危险 action 名单 + 可显式 `write: true`），草稿默认 `authorized: false`；`solidify(authorizations=...)` 写入人工授权、未授权当场拒绝固化，`assert_can_execute()` 执行期再兜底校验，`revise()` 改动后清空授权。原「click 算不算写」的歧义按 safety.md 处理：click 默认不算（登录提交常用 click），确属写操作由人工标 `write: true`，避免误伤模板与既有用例。
+  - P8：`validate_case()` 补 5 段 cron 校验（段数、各段数字范围、步长），非法 cron 当场拒绝。
+  - 模板与 SKILL.md 阶段 2 同步补写操作授权字段与流程；新增 `tests/test_safety_gate.py`（22 项），全量 108 passed；运行时复核授权链与 cron 校验均生效。
 
 ## 建议修复顺序
 
