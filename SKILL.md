@@ -1,6 +1,6 @@
 ---
 name: uiflow
-description: WorkBuddy 驱动的 UI 自动化测试工作台，覆盖「探索生成用例 → 人工固化 → 执行并出报告 → 人工审核 → 定时回归」五阶段。给出网址与凭证即可探索生成用例草稿，人工确认后由 WorkBuddy 执行并产出带截图的报告，审核放行后纳入 WorkBuddy 定时任务回归。当需要对 Web 应用做 UI 冒烟/回归测试、生成用例、执行测试、导出报告或配置定时回归时应使用此技能。
+description: WorkBuddy 驱动的 UI 自动化测试工作台，覆盖「探索生成用例 → 人工固化 → 执行并出报告 → 人工审核 → 定时回归」五阶段。给出网址与凭证即可探索生成用例草稿，人工确认后由 WorkBuddy 执行并产出带截图的报告，审核放行后纳入 WorkBuddy 定时任务回归。附本地 HTML 工作流控制台，可查看/管理五阶段状态、用例与报告。当需要对 Web 应用做 UI 冒烟/回归测试、生成用例、执行测试、导出报告、配置定时回归或打开工作流页面时应使用此技能。
 agent_created: true
 ---
 
@@ -25,6 +25,7 @@ agent_created: true
 | 「执行测试」 | 3 · 执行报告 | 读固化用例，逐步执行、截图、写断言明细，出报告 |
 | 「审核报告」「放行报告」 | 4 · 人工审核（门禁②） | 人工确认结果，写回放行标记 |
 | 「执行待回归用例」 | 5 · 定时回归 | 只跑已放行用例，报告归档 |
+| 「打开工作流页面」「查看测试看板」 | 控制台（W11） | 启动本地服务，浏览器打开 HTML 页面查看/管理五阶段 |
 
 ## 五阶段流程
 
@@ -135,10 +136,13 @@ Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境
 - `scripts/release_gate.py`：门禁②审核放行、回归用例筛选、放行状态判断（W09）。
 - `scripts/playwright_driver.py`：真实浏览器 driver——Playwright 系统 Edge、定位优先级、页面文字当数据、可注入 stabilize（W12）。
 - `scripts/run_regression.py`：阶段 5 定时回归入口——筛选已放行用例、驱动执行、出报告、连接抖动重试、fail-closed（W12）。
+- `scripts/console_api.py`：HTML 控制台业务层——用例/报告聚合、执行/放行/固化入口，复用门禁校验（W11）。
+- `scripts/console_server.py`：本地控制台 HTTP 服务——只绑 127.0.0.1，操作放后台线程（W11）。
+- `assets/console/index.html`：五阶段工作流查看/管理单页，原生 JS 无 CDN（W11）。
 - `scripts/init_workbench.py`：Page 与数据表初始化（可选 GUI 时读）。
 - `cases/`：草稿与固化用例。
 - `tests/`：pytest 单测（schema、草稿组装、录制/探索、门禁、执行、报告、driver、回归编排）。
 
 ## 当前状态
 
-已完成 W01–W10 + W12 试点，阶段 1–5 全部端到端跑通：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归入口。阶段 1 探索线有 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）；阶段 3 有 `playwright_driver.py`（Playwright 系统 Edge，可注入 stabilize 等异步渲染）；阶段 5 有 `run_regression.py` 无人值守入口（筛选已放行用例、连接抖动重试、fail-closed）。全量 **160 项单测通过**。WordPal 试点 `cases/wordpal-browse-books.yaml` 已 v4 固化并放行，真实浏览器执行 13 条断言全绿（`reports/PILOT-20261211-v4-final/`），已建 WorkBuddy automation 工作日 9:00 定时回归。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。
+已完成 W01–W10 + W11 控制台 + W12 试点，阶段 1–5 全部端到端跑通：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归入口。阶段 1 探索线有 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）；阶段 3 有 `playwright_driver.py`（Playwright 系统 Edge，可注入 stabilize 等异步渲染）；阶段 5 有 `run_regression.py` 无人值守入口（筛选已放行用例、连接抖动重试、fail-closed）；另有 W11 HTML 控制台（本地服务 + 单页查看/管理，操作复用门禁，只绑 127.0.0.1）。全量 **171 项单测通过**。WordPal 试点 `cases/wordpal-browse-books.yaml` 已 v4 固化并放行，真实浏览器执行 13 条断言全绿（`reports/PILOT-20261211-v4-final/`），已建 WorkBuddy automation 工作日 9:00 定时回归。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。

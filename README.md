@@ -97,14 +97,28 @@ uiflow 不依赖 GitHub Actions：定时回归由 WorkBuddy 的定时任务（au
 
 用例里的 `regression.schedule` 是 5 段 cron 声明（供外部调度器或未来标准 CI 用，已做合法性校验），与 WorkBuddy 定时任务的 RRULE **不会自动同步**。用 WorkBuddy 定时回归时，以 automation 的周期设置为准；若两者要并存，需人工保持一致。
 
+## HTML 工作流控制台（查看 / 管理）
+
+想要一个能打开的页面看流水线状态、用例、报告，不用手写提示词时，用本地控制台：
+
+```bash
+.venv/Scripts/python.exe scripts/console_server.py --port 8765
+# 浏览器打开 http://127.0.0.1:8765/
+```
+
+- 页面在 `assets/console/index.html`，纯原生 JS、无 CDN；服务只绑 `127.0.0.1`，不暴露公网。
+- **查看**：五阶段工作流状态（草稿/固化/报告/放行计数）、用例列表（版本/status/放行态）、报告列表（断言数、结果、详情弹窗）。
+- **管理**：页面上的执行与放行按钮调用 `scripts/console_api.py`，内部复用 `release()` / `assert_can_execute()` 门禁——报告必须 passed、用例名与版本必须对得上、reviewer 必填，页面绕不过校验；放行有二次确认。
+- **边界**：探索生成草稿依赖 Agent 用浏览器看页面，页面触发不了，只做查看；危险操作不改用例文件本身，放行状态仍由人工门禁独占。用完记得关停服务（Ctrl+C）。
+
 ## 目录结构
 
 ```
 uiflow/
 ├── SKILL.md                   # 技能入口：触发语 + 五阶段流程
 ├── references/                # 规范文档（按需加载）
-├── assets/                    # 模板与页面资源
-├── scripts/                   # 确定性脚本（用例校验、报告渲染、初始化）
+├── assets/console/index.html  # HTML 工作流控制台（查看/管理五阶段）
+├── scripts/                   # 确定性脚本（用例校验、报告渲染、初始化、控制台 API/服务）
 ├── cases/                     # 示例用例
 ├── tests/                     # 单元测试
 ├── requirements.txt           # Python 依赖
@@ -144,15 +158,15 @@ python -m pytest -q
 
 - 无 push/PR 事件触发；回归由 WorkBuddy 定时任务 + 对话触发。
 - 回归依赖本机：需开机、WorkBuddy 运行、目标服务就绪。
-- 页面本身不驱动浏览器、不唤起 Agent；交互形态是「登记/展示 → 对话触发 → 写回 → 刷新」。
+- HTML 控制台只绑本机、不唤起 Agent：能查看状态并触发「执行/放行」（复用门禁），但**探索生成草稿**仍需对话让 Agent 用浏览器完成。
 
 ## 开发状态
 
-项目按工作切片推进，当前完成 **W01（仓库骨架）、W02（核心规范）、W03（用例模板 + schema 校验）、W04（探索生成）、W05（真实操作录制）、W06（固化门禁）、W07（执行流程）、W08（报告渲染）、W09（审核放行门禁）、W10（定时回归接入）**，并补齐阶段 1 探索线 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）。全量 **135 项单测**在虚拟环境中通过。路线见下方：
+项目按工作切片推进，当前完成 **W01–W10**（仓库骨架、规范、schema、探索生成、录制、两道门禁、执行、报告、定时回归），并补齐：阶段 1 探索线 `Explorer` 记录器（W04b，**W12** WordPal 线上试点五阶段端到端跑通、13 条断言全绿、Playwright 真实 driver + 抗抖动回归入口）、**W11** HTML 工作流控制台。全量 **171 项单测**在虚拟环境中通过。路线见下方：
 
-- P0：仓库骨架 → 用例生成 → 固化门禁 → 执行报告 → 审核门禁 → WordPal 试点
-- P1：定时回归（WorkBuddy automation）✅ 配置说明就绪；实际定时任务由使用者按上文自行创建
-- P2：Page 控制台模板、录制增强、归因深化
+- P0：仓库骨架 → 用例生成 → 固化门禁 → 执行报告 → 审核门禁 → WordPal 试点 ✅
+- P1：定时回归（WorkBuddy automation）✅ 已配置（工作日 9:00）；手动入口 `scripts/run_regression.py`
+- P2：HTML 控制台 ✅（本地服务 + 单页查看/管理）；归因深化仍在后续
 
 ## License
 
