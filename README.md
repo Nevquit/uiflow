@@ -69,20 +69,28 @@ uiflow 不依赖 GitHub Actions：定时回归由 WorkBuddy 的定时任务（au
 
 ### 创建定时任务
 
-在 WorkBuddy 对话中说一句「每天 9 点执行待回归用例」，Agent 会创建一条周期任务。等价配置：
+在 WorkBuddy 对话中说一句「每工作日 9 点执行待回归用例」，Agent 会创建一条周期任务。等价配置：
 
-- 周期：每天 09:00（`FREQ=DAILY;BYHOUR=9;BYMINUTE=0`）
+- 周期：工作日 09:00（`FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0`）
 - 工作目录：安装 uiflow 的项目目录
 - 状态：ACTIVE
 
+**一条命令跑完整轮**（automation 与手动触发都走这个入口，不靠临时手写脚本）：
+
+```bash
+.venv/Scripts/python.exe scripts/run_regression.py
+```
+
+`run_regression.py` 内部串起：加载 `cases/` → `release_gate.select_for_regression()` 只挑已放行用例 → `playwright_driver.PlaywrightDriver` 驱动系统 Edge（复用的本机浏览器，无需下载 Chromium）→ `runner.execute_case()` 执行 → `render_report.render()` 写报告。内置 `stabilize`（用可观测条件等异步渲染，禁固定 sleep）与连接抖动重试（`ERR_CONNECTION_CLOSED/RESET` 重试 3 次）。driver 由模块工厂注入，单测用 fake 不启动真浏览器。
+
 任务 prompt 自包含（未来运行不会看到当前对话），可直接复制使用：
 
-> 在 uiflow 项目目录下执行待回归用例。读取 `cases/` 下所有用例，用 `scripts/release_gate.py` 的 `select_for_regression()` 挑出已放行用例；对每个选中用例用 `scripts/runner.py` 的 `execute_case()` 驱动浏览器执行（由 WorkBuddy 浏览器连接器注入 driver），再用 `scripts/render_report.py` 的 `render()` 把报告写到 `reports/<runId>/`。只跑已放行用例，跳过草稿与未放行用例。若目标服务未就绪或浏览器驱动失败，记录失败原因并保留已产生的报告，不得修改任何用例的放行状态。所有 Python 脚本在 `.venv` 解释器中运行。
+> 在 uiflow 项目目录下执行定时回归。用 `.venv/Scripts/python.exe scripts/run_regression.py` 跑一整轮（脚本内部自动完成筛选、执行、截图、报告）。只跑已放行用例，不改任何用例的放行状态。若目标服务未就绪或浏览器失败，记录原因并保留已产生的报告。完成后汇报本轮 run_id、选中用例数、各用例 passed/failed 与报告目录。所有 Python 脚本用项目 `.venv` 解释器。
 
 ### 手动触发与查看结果
 
-- 对话说「执行待回归用例」立即跑一轮，与定时任务走同一条筛选与执行链路。
-- 每轮报告落在 `reports/<runId>/`（Markdown + HTML），内含用例 ID、版本与时间，按这三个维度可查历史。
+- 对话说「执行待回归用例」，或直接跑上面的命令，立即跑一轮，与定时任务走同一条链路。
+- 每轮报告落在 `reports/<runId>/`（Markdown + HTML + JSON），内含用例 ID、版本与时间，按这三个维度可查历史；截图在 `shots/<runId>/`。
 - 定时任务无人值守，结果不主动推送：下次对话说「查看最近的回归报告」汇总，或直接看 `reports/` 目录。
 
 ### 一个容易踩的坑

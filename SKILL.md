@@ -133,10 +133,12 @@ Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境
 - `scripts/runner.py`：执行编排——逐步驱动、截图路径、断言明细、收尾清理（W07）。
 - `scripts/render_report.py`：结果 JSON → Markdown + HTML，凭证脱敏、截图相对路径内嵌、四类归因（W08）。
 - `scripts/release_gate.py`：门禁②审核放行、回归用例筛选、放行状态判断（W09）。
+- `scripts/playwright_driver.py`：真实浏览器 driver——Playwright 系统 Edge、定位优先级、页面文字当数据、可注入 stabilize（W12）。
+- `scripts/run_regression.py`：阶段 5 定时回归入口——筛选已放行用例、驱动执行、出报告、连接抖动重试、fail-closed（W12）。
 - `scripts/init_workbench.py`：Page 与数据表初始化（可选 GUI 时读）。
 - `cases/`：草稿与固化用例。
-- `tests/`：pytest 单测（W03 schema、W04 草稿组装）。
+- `tests/`：pytest 单测（schema、草稿组装、录制/探索、门禁、执行、报告、driver、回归编排）。
 
 ## 当前状态
 
-已完成 W01–W06、W07–W10（W05 录制增强已补齐）：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归接入。阶段 1 探索线补齐 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）；全量 135 项单测通过。阶段 1–5 全部可用；WordPal 试点随 W12 验收。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。
+已完成 W01–W10 + W12 试点，阶段 1–5 全部端到端跑通：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归入口。阶段 1 探索线有 `Explorer` 记录器（与录制线对称，缺 confidence 默认 Unknown）；阶段 3 有 `playwright_driver.py`（Playwright 系统 Edge，可注入 stabilize 等异步渲染）；阶段 5 有 `run_regression.py` 无人值守入口（筛选已放行用例、连接抖动重试、fail-closed）。全量 **160 项单测通过**。WordPal 试点 `cases/wordpal-browse-books.yaml` 已 v4 固化并放行，真实浏览器执行 13 条断言全绿（`reports/PILOT-20261211-v4-final/`），已建 WorkBuddy automation 工作日 9:00 定时回归。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。
