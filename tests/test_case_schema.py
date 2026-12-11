@@ -134,3 +134,12 @@ def test_regression_schedule_must_be_string(validator):
 def test_valid_template_passes(validator):
     data = _load_template()
     assert validator(data) == [], "合规模板应零错误通过"
+
+
+def test_expect_missing_confidence_is_rejected(validator):
+    """成品用例的 expect 缺 confidence 时不得通过 schema（草稿由组装器补）。"""
+    data = _load_template()
+    bad = copy.deepcopy(data)
+    del bad["steps"][0]["expect"][0]["confidence"]
+    errors = validator(bad)
+    assert any("confidence" in e for e in errors), "expect 缺 confidence 应被 schema 拒绝"

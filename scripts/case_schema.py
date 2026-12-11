@@ -1,7 +1,8 @@
 """用例 schema 校验（W03）。
 
 零额外依赖：仅用 Python 标准库。返回错误字符串列表，空列表表示合规。
-供 WorkBuddy 在固化（门禁①）与执行前校验用例结构。
+供 WorkBuddy 在固化（门禁①）与执行前校验用例结构。成品用例每条 expect
+必须显式带 confidence（草稿由 draft_case 组装时补 Unknown，成品不再兜底）。
 """
 
 VALID_CONFIDENCE = {"Observed", "Rule Based", "Unknown"}
@@ -48,12 +49,18 @@ def validate_case(data: dict) -> list[str]:
                 expect = step.get("expect")
                 if isinstance(expect, list):
                     for eidx, exp in enumerate(expect):
-                        if isinstance(exp, dict) and "confidence" in exp:
-                            conf = exp["confidence"]
-                            if conf not in VALID_CONFIDENCE:
-                                errors.append(
-                                    f"{label}.expect[{eidx}]: confidence 非法 ({conf})"
-                                )
+                        if not isinstance(exp, dict):
+                            errors.append(f"{label}.expect[{eidx}]: 必须是映射")
+                            continue
+                        # 成品用例必须显式标注可信度；草稿由 draft_case 组装时补 Unknown（P3）
+                        if "confidence" not in exp:
+                            errors.append(f"{label}.expect[{eidx}]: 缺少 confidence")
+                            continue
+                        conf = exp["confidence"]
+                        if conf not in VALID_CONFIDENCE:
+                            errors.append(
+                                f"{label}.expect[{eidx}]: confidence 非法 ({conf})"
+                            )
 
     # 3. regression 字段类型
     regression = data.get("regression")

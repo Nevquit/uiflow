@@ -11,7 +11,8 @@ driver 需实现：
 - close_tabs()              收尾关闭受控标签页
 
 截图以相对路径 shots/<runId>/<stepId>.png 记录进结果，保证报告可随目录移动；
-shots_root 给定时把截图实际写到 <shots_root>/shots/<runId>/ 下。
+driver 始终收到绝对路径写盘——shots_root 给定时写到 <shots_root>/shots/<runId>/，
+未给定时默认写到当前工作目录的同名相对结构下。
 """
 
 from pathlib import Path
@@ -54,12 +55,10 @@ def execute_case(
             action = step.get("action")
 
             rel_shot = f"shots/{run_id}/{step_id}.png"
-            if shots_root is not None:
-                shot_dir = Path(shots_root) / "shots" / run_id
-                shot_dir.mkdir(parents=True, exist_ok=True)
-                driver.screenshot(str(shot_dir / f"{step_id}.png"))
-            else:
-                driver.screenshot(rel_shot)
+            # driver 契约：始终收绝对路径；未指定 shots_root 时默认当前工作目录（P5）
+            shot_dir = (Path(shots_root) if shots_root is not None else Path.cwd()) / "shots" / run_id
+            shot_dir.mkdir(parents=True, exist_ok=True)
+            driver.screenshot(str(shot_dir / f"{step_id}.png"))
 
             # 先执行动作，再校验预期
             driver.perform(action, step)

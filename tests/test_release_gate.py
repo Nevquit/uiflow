@@ -126,3 +126,21 @@ def test_is_released(gate):
     case = _solid_case()
     assert gate.is_released(case) is False
     assert gate.is_released(gate.release(case, report=_passed_report(), reviewer="human")) is True
+
+
+def test_release_rejects_report_of_another_case(gate):
+    """门禁②不得用 A 用例的通过报告放行 B 用例。"""
+    other = {
+        "run_id": "RUN-OTHER",
+        "status": "passed",
+        "case": {"name": "完全不同的用例", "version": 1},
+    }
+    with pytest.raises(ValueError, match="用例|归属|不符"):
+        gate.release(_solid_case(), report=other, reviewer="human")
+
+
+def test_release_rejects_report_without_case_identity(gate):
+    """报告缺少 case 归属信息时 fail-closed 拒绝。"""
+    report = {"run_id": "RUN-X", "status": "passed"}
+    with pytest.raises(ValueError, match="case|归属"):
+        gate.release(_solid_case(), report=report, reviewer="human")

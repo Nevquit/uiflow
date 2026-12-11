@@ -2,7 +2,7 @@
 
 人工审核报告后：
 - release()：确认运行结果可靠，写入 regression.enabled=true 与放行报告引用。
-  只允许人工确认（reviewer 必填），且报告须 passed、版本与用例一致。
+  只允许人工确认（reviewer 必填），且报告须 passed、归属用例名与版本均与用例一致。
 - select_for_regression()：定时回归只挑已放行、版本匹配的用例，
   排除改动后未重审的（enabled=false 或报告版本过期）。
 - is_released()：快速判断用例是否已放行。
@@ -34,8 +34,12 @@ def release(case: dict, *, report: dict, reviewer: str) -> dict:
         raise ValueError("report 必须是映射")
     if report.get("status") != "passed":
         raise ValueError("报告未通过（status!=passed），不得放行进入回归")
-    report_case = report.get("case", {})
-    if isinstance(report_case, dict) and report_case.get("version") != case.get("version"):
+    report_case = report.get("case")
+    if not isinstance(report_case, dict):
+        raise ValueError("报告缺少 case 归属信息，不得放行")
+    if report_case.get("name") != case.get("name"):
+        raise ValueError("报告归属用例与待放行用例不符，不得放行")
+    if report_case.get("version") != case.get("version"):
         raise ValueError("报告版本与用例版本不符，不得放行")
 
     result = copy.deepcopy(case)

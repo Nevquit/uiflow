@@ -158,3 +158,19 @@ def test_records_started_ports_for_cleanup(runner, tmp_path):
     )
     assert result["cleanup"]["stopped_ports"] == [8000], "应记录本次启动、需关闭的端口"
     assert result["cleanup"]["closed_tabs"] is True
+
+
+def test_screenshot_is_absolute_without_shots_root(runner, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.chdir(tmp_path)  # 隔离到临时目录，截图不污染仓库
+    driver = FakeDriver()
+    result = runner.execute_case(_solid_case(), driver, run_id="RUN-7")
+    shots = [c[1] for c in driver.calls if c[0] == "screenshot"]
+    assert len(shots) == 2, "每步应截图一次"
+    assert all(
+        Path(s).is_absolute() and str(tmp_path / "shots" / "RUN-7") in s
+        for s in shots
+    ), "不带 shots_root 时 driver 也应收到绝对路径"
+    rels = [step["screenshot"] for step in result["steps"]]
+    assert all(r.startswith("shots/RUN-7/") for r in rels), "结果仍记相对路径供报告使用"
