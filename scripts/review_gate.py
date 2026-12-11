@@ -42,7 +42,9 @@ def solidify(case: dict, *, resolutions: dict | None = None) -> dict:
 
     resolutions: {step_id: [expect, ...]}，人工为 Unknown 步骤补全后的预期列表。
     任一 expect 仍缺 confidence 或为 Unknown -> 拒绝固化。
-    返回新 dict（不改入参）：status=solid, version=1, pending_human=[]。
+    返回新 dict（不改入参）：status=solid, pending_human=[]。
+    version：首次固化为 v1；revise 回来的草稿沿用其已有正整数版本，
+    保证「固化→改动→再固化」的版本链连续（不倒退）。
     """
     if not isinstance(case, dict):
         raise ValueError("case 必须是映射")
@@ -63,7 +65,15 @@ def solidify(case: dict, *, resolutions: dict | None = None) -> dict:
         raise ValueError(f"以下步骤预期仍为 Unknown，须人工补全后才能固化: {remaining}")
 
     result["status"] = "solid"
-    result["version"] = 1
+    # 首次固化为 v1；revise 回来的草稿若已带合法正整数版本则沿用，避免版本倒退（P2）
+    incoming_version = case.get("version")
+    result["version"] = (
+        incoming_version
+        if isinstance(incoming_version, int)
+        and not isinstance(incoming_version, bool)
+        and incoming_version >= 1
+        else 1
+    )
     result["pending_human"] = []
 
     errors = validate_case(result)

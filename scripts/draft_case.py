@@ -104,11 +104,16 @@ def write_draft(case: dict, cases_dir, filename: str) -> Path:
 
 
 def is_executable(case: dict) -> bool:
-    """草稿不可执行：只有已固化（status != draft）且无待补全项才可执行。"""
-    if not isinstance(case, dict):
+    """是否可执行——与真正的执行门禁同源（P1 修复）。
+
+    直接复用 review_gate.assert_can_execute()，只做布尔化包装，杜绝两套
+    判定逻辑分叉：只有 status=solid、无 pending_human、且 schema 校验通过的
+    用例才返回 True；空对象/损坏对象一律返回 False。
+    """
+    from review_gate import assert_can_execute
+
+    try:
+        assert_can_execute(case)
+        return True
+    except ValueError:
         return False
-    if case.get("status") == "draft":
-        return False
-    if case.get("pending_human"):
-        return False
-    return True
