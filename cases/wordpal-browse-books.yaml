@@ -107,7 +107,7 @@ cleanup:
   close_tabs: true
   stop_ports_started_by_run: true
 regression:
-  enabled: false
+  enabled: true
   schedule: 0 9 * * 1-5
-  enabled_after_report: ''
+  enabled_after_report: PILOT-20261211-v4-final
 version: 4
