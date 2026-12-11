@@ -60,6 +60,9 @@ def is_released(case: dict) -> bool:
     """是否已放行进入回归：regression.enabled 为真且绑定了报告。"""
     if not isinstance(case, dict):
         return False
+    # fail-closed：草稿/篡改态即使残留 enabled 标记也不得放行
+    if case.get("status") != "solid":
+        return False
     regression = case.get("regression")
     if not isinstance(regression, dict):
         return False

@@ -128,6 +128,15 @@ def test_is_released(gate):
     assert gate.is_released(gate.release(case, report=_passed_report(), reviewer="human")) is True
 
 
+def test_draft_with_enabled_flag_is_not_released(gate):
+    """畸形用例（status=draft 但 enabled=true）不得算放行、不得进回归（fail-closed）。"""
+    released = gate.release(_solid_case(), report=_passed_report(), reviewer="human")
+    malformed = copy.deepcopy(released)
+    malformed["status"] = "draft"  # 模拟被外部误改/手工篡改
+    assert gate.is_released(malformed) is False
+    assert gate.select_for_regression([malformed]) == []
+
+
 def test_release_rejects_report_of_another_case(gate):
     """门禁②不得用 A 用例的通过报告放行 B 用例。"""
     other = {
