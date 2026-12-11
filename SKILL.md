@@ -49,10 +49,18 @@ agent_created: true
 
 ### 阶段 2 · 人工固化（门禁①）
 
-1. 在对话或 Page 中逐条审核草稿，可修改或驳回。
-2. 带 `Unknown` 预期的步骤必须人工补全，不允许跳过。
-3. 审核通过 = 固化 + 启用 + 版本 v1；未固化用例入队执行必须被拒绝。
-4. 已固化用例被修改后生成新版本，不静默覆盖。
+触发语：「固化用例」「审核用例」+ 草稿用例路径。人工逐条审核 `cases/` 中的草稿。
+
+**固化步骤**：
+
+1. **审核草稿**：展示草稿的步骤、定位、预期与 `pending_human` 清单，人工确认、修改预期或驳回。
+2. **补全 Unknown**：对 `pending_human` 中每个步骤，人工给出可判定的预期（标 `Observed` 或 `Rule Based`）。只要还有一个预期为 `Unknown`，就不允许固化。
+3. **固化**：把人工补全交给 `scripts/review_gate.py` 的 `solidify(case, resolutions=...)` —— 它写入补全、复检全部预期、通过则产出 `status=solid`、`version=v1`、`pending_human=[]` 的用例，并回写 `cases/`。
+4. **执行门禁**：任何执行前调用 `assert_can_execute(case)` 校验；草稿或未固化用例直接拒绝，不得入队。`is_executable()`（W04）用于快速判断，两者一致。
+5. **改动生成新版本**：已固化用例被修改时，用 `revise(case, changes=...)` 产出新版本（version+1）、状态回退草稿、取消门禁②放行（`regression.enabled=false`、`enabled_after_report` 清空），须重新走门禁①（及后续门禁②）。不静默覆盖原用例。
+6. **写操作授权**：含写操作的步骤须在本工序由人工明确标注"已授权"；未标注的写步骤在执行阶段被拒绝（见 `references/safety.md`）。
+
+**门禁**：本阶段只有人工能确认固化；Agent 不得自行把草稿标记为 solid。
 
 ### 阶段 3 · 执行并生成报告
 
@@ -87,6 +95,7 @@ agent_created: true
 - `references/workbench.md`：Page 模板联动与已知坑（可选 GUI 时读）。
 - `scripts/case_schema.py`：用例结构校验（W03）。
 - `scripts/draft_case.py`：探索轨迹 → 草稿用例组装、默认可信度补全、明文凭证拦截（W04）。
+- `scripts/review_gate.py`：门禁①固化、执行门禁校验、改动生成新版本并取消放行（W06）。
 - `scripts/render_report.py`：结果 JSON → Markdown + HTML。
 - `scripts/init_workbench.py`：Page 与数据表初始化（可选 GUI 时读）。
 - `cases/`：草稿与固化用例。
@@ -94,4 +103,4 @@ agent_created: true
 
 ## 当前状态
 
-已完成 W01–W04：仓库骨架、规范文档、用例模板与 schema 校验、探索生成流程。阶段 1 的探索生成路径可用（录制增强见 W05）；阶段 2–5 的细节与脚本随 W06–W12 补全。
+已完成 W01–W04、W06：仓库骨架、规范文档、用例模板与 schema 校验、探索生成流程、固化门禁①。阶段 1 探索生成路径、阶段 2 固化门禁可用（录制增强见 W05）；阶段 3–5 的细节与脚本随 W07–W12 补全。
