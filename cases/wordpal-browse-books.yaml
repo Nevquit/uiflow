@@ -27,7 +27,7 @@ steps:
     value: '#/books'
     confidence: Observed
   - type: visible
-    value: 搜索教材名称 / 副标题
+    value: 英语词汇本 - CET4 词汇
     confidence: Observed
   target:
     strategy: role+name
@@ -96,4 +96,4 @@ regression:
   enabled: false
   schedule: 0 9 * * 1-5
   enabled_after_report: ''
-version: 1
+version: 3

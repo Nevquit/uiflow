@@ -151,6 +151,27 @@ def test_multi_match_click_uses_first(driver_mod):
     assert first.clicked is True, "多元素命中时应点击第一个"
 
 
+def test_stabilize_called_after_perform(driver_mod):
+    """可注入 stabilize 回调，在动作后等待页面稳定（等加载态移除/文本出现）。"""
+    page = FakePage()
+    calls = []
+    drv = driver_mod.PlaywrightDriver(
+        page, target_url="http://x", stabilize=lambda step: calls.append(step["id"])
+    )
+    drv.perform("click", {"id": "go", "target": {"strategy": "text", "value": "下一步"}})
+    assert calls == ["go"], "perform 后应调用 stabilize 等待页面稳定"
+
+
+def test_stabilize_called_for_navigate(driver_mod):
+    page = FakePage()
+    calls = []
+    drv = driver_mod.PlaywrightDriver(
+        page, target_url="http://x", stabilize=lambda step: calls.append(step["id"])
+    )
+    drv.perform("navigate", {"id": "open", "to": "http://x"})
+    assert calls == ["open"]
+
+
 def test_check_action_is_noop(driver_mod):
     """check 动作的校验由 check() 方法负责，perform 不重复操作。"""
     page = FakePage()

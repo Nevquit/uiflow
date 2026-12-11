@@ -20,10 +20,13 @@ from pathlib import Path
 class PlaywrightDriver:
     """把 Playwright Page 适配成 runner.execute_case 需要的 driver 接口。"""
 
-    def __init__(self, page, *, target_url="", variables=None):
+    def __init__(self, page, *, target_url="", variables=None, stabilize=None):
         self._page = page
         self._target_url = target_url
         self._variables = dict(variables or {})
+        # stabilize(step)：动作后等待页面稳定的可观测条件（等加载态移除/文本出现），
+        # 由调用方注入（真实走查用 Playwright 实现），单测可不注入。禁用固定 sleep。
+        self._stabilize = stabilize
         self._closed = False
 
     # ---------- 模板与定位 ----------
@@ -80,6 +83,11 @@ class PlaywrightDriver:
             pass  # 只读校验由 check() 完成
         else:
             raise ValueError(f"不支持的 action: {action}")
+
+        # 动作完成后等待页面稳定（加载态移除、目标文本出现），再做截图与断言。
+        # 只接受可观测条件，禁止固定 sleep（conventions §2）。
+        if self._stabilize is not None:
+            self._stabilize(step)
 
     def check(self, expect):
         """校验一条预期，返回 (是否通过, 实际值)。页面文字当数据，只读不执行。"""
