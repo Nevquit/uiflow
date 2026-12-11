@@ -1,0 +1,69 @@
+"""用例 schema 校验（W03）。
+
+零额外依赖：仅用 Python 标准库。返回错误字符串列表，空列表表示合规。
+供 WorkBuddy 在固化（门禁①）与执行前校验用例结构。
+"""
+
+VALID_CONFIDENCE = {"Observed", "Rule Based", "Unknown"}
+
+
+def validate_case(data: dict) -> list[str]:
+    """校验用例字典，返回错误列表；无错误返回空列表。"""
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["case: 顶层必须是映射"]
+
+    # 1. 必填字段
+    for field in ("name", "target", "steps"):
+        if field not in data:
+            errors.append(f"缺少必填字段: {field}")
+
+    target = data.get("target")
+    if isinstance(target, dict):
+        if "url" not in target:
+            errors.append("target: 缺少 url")
+    elif "target" in data:
+        errors.append("target: 必须是映射")
+
+    # 2. 步骤结构
+    steps = data.get("steps")
+    if "steps" in data:
+        if not isinstance(steps, list) or len(steps) == 0:
+            errors.append("steps: 必须是非空列表")
+        else:
+            seen_ids: set[str] = set()
+            for idx, step in enumerate(steps):
+                label = f"steps[{idx}]"
+                if not isinstance(step, dict):
+                    errors.append(f"{label}: 必须是映射")
+                    continue
+                for field in ("id", "action", "expect"):
+                    if field not in step:
+                        errors.append(f"{label}: 缺少 {field}")
+                sid = step.get("id")
+                if isinstance(sid, str):
+                    if sid in seen_ids:
+                        errors.append(f"{label}: id 重复 ({sid})")
+                    seen_ids.add(sid)
+                expect = step.get("expect")
+                if isinstance(expect, list):
+                    for eidx, exp in enumerate(expect):
+                        if isinstance(exp, dict) and "confidence" in exp:
+                            conf = exp["confidence"]
+                            if conf not in VALID_CONFIDENCE:
+                                errors.append(
+                                    f"{label}.expect[{eidx}]: confidence 非法 ({conf})"
+                                )
+
+    # 3. regression 字段类型
+    regression = data.get("regression")
+    if "regression" in data:
+        if not isinstance(regression, dict):
+            errors.append("regression: 必须是映射")
+        else:
+            if "enabled" in regression and not isinstance(regression["enabled"], bool):
+                errors.append("regression.enabled: 必须是布尔值")
+            if "schedule" in regression and not isinstance(regression["schedule"], str):
+                errors.append("regression.schedule: 必须是字符串")
+
+    return errors

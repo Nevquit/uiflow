@@ -1,0 +1,59 @@
+# uiflow 用例模板
+# 复制一份到 cases/ 后填写。草稿状态不可直接执行，须经门禁①固化。
+name: 用例名称
+
+target:
+  url: http://127.0.0.1:8000/#/home
+  ports: [8000]
+  prerequisites:
+    - 依赖服务已启动（注明端口与启动命令）
+    - 账号可用（用户名写在这里，密码走 variables 并由本地 env 提供）
+
+variables:
+  username: demo
+  # 密码不写明文，只给出本地 env 变量名
+  password_env: UIFLOW_DEMO_PASSWORD
+
+steps:
+  - id: open-page
+    name: 打开入口页
+    action: navigate
+    to: "{{target.url}}"
+    expect:
+      - type: visible
+        target: { role: heading, name: 页面标题 }
+        confidence: Observed
+      - type: hidden
+        target: { css: "#boot-screen" }
+        confidence: Observed
+    evidence: screenshot
+
+  - id: fill-login
+    name: 填写登录表单
+    action: fill
+    targets:
+      - { css: "input[name=username]", value: "{{variables.username}}" }
+      - { css: "input[name=password]", value: "{{variables.password}}" }
+    expect:
+      - type: value
+        target: { css: "input[name=username]" }
+        equals: "{{variables.username}}"
+        confidence: Rule Based
+
+  - id: submit-login
+    name: 提交登录
+    action: click
+    target: { role: button, name: 登录 }
+    expect:
+      - type: visible
+        target: { role: heading, name: 教材列表 }
+        confidence: Unknown   # 门禁①固化前必须由人工补全
+
+cleanup:
+  close_tabs: true
+  stop_ports_started_by_run: true
+
+regression:
+  enabled: false
+  schedule: "0 9 * * 1-5"
+  enabled_after_report: ""   # 门禁②放行后填写报告 ID
