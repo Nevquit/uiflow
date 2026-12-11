@@ -57,6 +57,38 @@ WorkBuddy 驱动的 UI 自动化测试工作台。给一个网址和凭证引用
 | 审核报告 / 放行报告 | 门禁②：确认结果，放行回归 |
 | 执行待回归用例 | 跑所有已放行用例 |
 
+## 定时回归配置（阶段 5 · WorkBuddy 即 CI）
+
+uiflow 不依赖 GitHub Actions：定时回归由 WorkBuddy 的定时任务（automation）驱动，跑的是与阶段 3 同一份已放行用例，不导出第二份脚本。
+
+### 前置条件
+
+- 用例已过门禁①固化、门禁②放行（`regression.enabled: true` 且绑定 `enabled_after_report`）。
+- 跑回归的机器需开机、WorkBuddy 在运行、目标服务已就绪。
+- 用例被改动后放行标记自动失效（`revise()` 会清空），定时任务会自动跳过这些用例；须重走门禁①②才会再进回归。
+
+### 创建定时任务
+
+在 WorkBuddy 对话中说一句「每天 9 点执行待回归用例」，Agent 会创建一条周期任务。等价配置：
+
+- 周期：每天 09:00（`FREQ=DAILY;BYHOUR=9;BYMINUTE=0`）
+- 工作目录：安装 uiflow 的项目目录
+- 状态：ACTIVE
+
+任务 prompt 自包含（未来运行不会看到当前对话），可直接复制使用：
+
+> 在 uiflow 项目目录下执行待回归用例。读取 `cases/` 下所有用例，用 `scripts/release_gate.py` 的 `select_for_regression()` 挑出已放行用例；对每个选中用例用 `scripts/runner.py` 的 `execute_case()` 驱动浏览器执行（由 WorkBuddy 浏览器连接器注入 driver），再用 `scripts/render_report.py` 的 `render()` 把报告写到 `reports/<runId>/`。只跑已放行用例，跳过草稿与未放行用例。若目标服务未就绪或浏览器驱动失败，记录失败原因并保留已产生的报告，不得修改任何用例的放行状态。所有 Python 脚本在 `.venv` 解释器中运行。
+
+### 手动触发与查看结果
+
+- 对话说「执行待回归用例」立即跑一轮，与定时任务走同一条筛选与执行链路。
+- 每轮报告落在 `reports/<runId>/`（Markdown + HTML），内含用例 ID、版本与时间，按这三个维度可查历史。
+- 定时任务无人值守，结果不主动推送：下次对话说「查看最近的回归报告」汇总，或直接看 `reports/` 目录。
+
+### 一个容易踩的坑
+
+用例里的 `regression.schedule` 是 5 段 cron 声明（供外部调度器或未来标准 CI 用，已做合法性校验），与 WorkBuddy 定时任务的 RRULE **不会自动同步**。用 WorkBuddy 定时回归时，以 automation 的周期设置为准；若两者要并存，需人工保持一致。
+
 ## 目录结构
 
 ```
@@ -108,10 +140,10 @@ python -m pytest -q
 
 ## 开发状态
 
-项目按工作切片推进，当前完成 **W01（仓库骨架）、W02（核心规范）、W03（用例模板 + schema 校验）、W04（探索生成）、W06（固化门禁）、W07（执行流程）、W08（报告渲染）、W09（审核放行门禁）**。路线见下方：
+项目按工作切片推进，当前完成 **W01（仓库骨架）、W02（核心规范）、W03（用例模板 + schema 校验）、W04（探索生成）、W06（固化门禁）、W07（执行流程）、W08（报告渲染）、W09（审核放行门禁）、W10（定时回归配置）**。路线见下方：
 
 - P0：仓库骨架 → 用例生成 → 固化门禁 → 执行报告 → 审核门禁 → WordPal 试点
-- P1：定时回归（WorkBuddy automation）
+- P1：定时回归（WorkBuddy automation）✅ 配置说明就绪；实际定时任务由使用者按上文自行创建
 - P2：Page 控制台模板、录制增强、归因深化
 
 ## License
