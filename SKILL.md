@@ -43,7 +43,11 @@ agent_created: true
    - 规则：探索时拿不准就标 `Unknown`，不要猜；缺失 `confidence` 由组装器兜底为 `Unknown`。
 4. **组装草稿**：把探索轨迹交给 `scripts/draft_case.py` 的 `build_draft_case()` 组装——它负责补默认可信度、收集 `pending_human`、拒绝明文凭证字段。草稿状态固定 `draft`，`regression.enabled=false`，**不可直接执行**。
 5. **落盘**：用 `write_draft()` 写入 `cases/<name>.yaml`。在对话中回报：产出路径、步骤数、`pending_human` 清单（提示人工需补全哪些预期）。
-6. **录制路径**（W05）：按用户描述逐步真实操作浏览器，每一步立即追加轨迹，结束后同样走 `build_draft_case()` 拼成草稿；定位与断言来自实测，质量高于纯探索。
+6. **录制路径**（W05）：触发语「录制这个流程：…」，与探索生成并列的第二条产出线。按用户描述逐步真实操作浏览器，用 `scripts/recorder.py` 的 `Recorder` 累积轨迹：
+   - 每步调 `rec.record(step_id=..., action=..., expect=..., **fields)` 立即追加一条（id 唯一、`target`/`value`/`evidence` 等字段深拷贝、明文凭证字段当场拒绝）。
+   - **预期来自实测**：录制步骤里缺 `confidence` 的预期默认标 `Observed`（可作通过条件，这是与探索生成的关键差异——探索拿不准标 Unknown，录制看到的就是实测）；没记录到任何预期的步骤补一条 Unknown 占位并进 `pending_human`，交门禁①人工补全，不擅自判通过。
+   - `rec.steps` 可随时取轨迹快照回显给用户确认；`rec.finish()` 把轨迹交给与探索共用的 `build_draft_case()` 拼成草稿（状态 draft、回归关闭、写操作默认未授权、凭证安全一致）。
+   - 结束同样用 `write_draft()` 落 `cases/`，并回报路径与 `pending_human`。录制定位与断言来自实测，质量高于纯探索，但草稿仍需经门禁①固化才可执行。
 
 **门禁**：本阶段只产出「草稿」。未经门禁①（阶段 2）人工固化，任何草稿都不得被执行（`is_executable()` 对草稿恒为 False）。
 
@@ -111,6 +115,7 @@ Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境
 - `references/workbench.md`：Page 模板联动与已知坑（可选 GUI 时读）。
 - `scripts/case_schema.py`：用例结构校验（W03）。
 - `scripts/draft_case.py`：探索轨迹 → 草稿用例组装、默认可信度补全、明文凭证拦截（W04）。
+- `scripts/recorder.py`：真实操作录制器——逐步累积轨迹、实测预期默认 Observed、与探索共用组装逻辑（W05）。
 - `scripts/review_gate.py`：门禁①固化、执行门禁校验、改动生成新版本并取消放行（W06）。
 - `scripts/runner.py`：执行编排——逐步驱动、截图路径、断言明细、收尾清理（W07）。
 - `scripts/render_report.py`：结果 JSON → Markdown + HTML，凭证脱敏、截图相对路径内嵌、四类归因（W08）。
@@ -121,4 +126,4 @@ Python 脚本与单测统一在虚拟环境中运行（见 README「开发环境
 
 ## 当前状态
 
-已完成 W01–W04、W06–W10：仓库骨架、规范文档、用例模板与 schema 校验、探索生成流程、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归接入。阶段 1–5 流程可用（录制增强见 W05）；WordPal 试点随 W12 验收。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。
+已完成 W01–W06、W07–W10（W05 录制增强已补齐）：仓库骨架、规范文档、用例模板与 schema 校验、探索生成 + 真实操作录制两条产出线、固化门禁①、执行流程、报告渲染、审核放行门禁②、定时回归接入。阶段 1–5 全部可用；WordPal 试点随 W12 验收。Python 脚本与单测统一在虚拟环境（`.venv/`）中运行。

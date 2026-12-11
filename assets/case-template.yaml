@@ -1,5 +1,7 @@
 # uiflow 用例模板
 # 复制一份到 cases/ 后填写。草稿状态不可直接执行，须经门禁①固化。
+# 两条产出线共用本模板：探索生成（拿不准标 Unknown）与真实操作录制（实测默认 Observed）。
+# confidence: Observed/Rule Based 可作通过条件；Unknown 不可判通过，须人工补全。
 name: 用例名称
 
 target:
