@@ -74,6 +74,20 @@ steps:
     strategy: text
     value: 私有教材仅展示只读目录
   evidence: 'IAB: 详情页明确只读目录提示'
+- id: back_to_books
+  action: click
+  expect:
+  - type: url_contains
+    value: '#/books'
+    confidence: Observed
+  - type: visible
+    value: 官方 + 分享
+    confidence: Observed
+  target:
+    strategy: role+name
+    role: button
+    name: 返回教材库
+  evidence: 'IAB: 详情页有返回教材库按钮，点击回到列表页'
 - id: search_book
   action: fill
   expect:
@@ -96,4 +110,4 @@ regression:
   enabled: false
   schedule: 0 9 * * 1-5
   enabled_after_report: ''
-version: 3
+version: 4
