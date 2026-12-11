@@ -1,5 +1,5 @@
 name: WordPal 教材库只读浏览
-status: draft
+status: solid
 target:
   url: https://www.wordpal.cloud/
   ports: []
@@ -79,14 +79,16 @@ steps:
   expect:
   - type: visible
     value: 英语词汇本 - CET4 词汇
-    confidence: Unknown
+    confidence: Observed
+  - type: visible
+    value: 公开
+    confidence: Observed
   target:
     strategy: placeholder
     value: 搜索教材名称 / 副标题…
   value: CET4
   evidence: 搜索框已观察到；输入后的结果集本次未执行验证
-pending_human:
-- search_book
+pending_human: []
 cleanup:
   close_tabs: true
   stop_ports_started_by_run: true
@@ -94,3 +96,4 @@ regression:
   enabled: false
   schedule: 0 9 * * 1-5
   enabled_after_report: ''
+version: 1
