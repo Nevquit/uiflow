@@ -30,11 +30,22 @@ agent_created: true
 
 ### 阶段 1 · 探索生成用例
 
-1. 从环境配置引用读取目标 URL 与凭证（只读本地路径与掩码变量名，明文现场读取，绝不写回）。
-2. 用受控浏览器打开 URL，探索主流程，按 `assets/case-template.yaml` 逐步记录动作、定位、输入、预期、证据点。
-3. 预期标注可信度：`Observed`（观察到）/ `Rule Based`（规则推导）/ `Unknown`（未知）；`Unknown` 不可直接判通过。
-4. 产出草稿用例写入 `cases/`，状态「草稿」，不可直接执行。
-5. 录制路径：逐步真实操作浏览器，每步立即追加轨迹，结束后拼成草稿；定位与断言来自实测，质量高于纯探索。
+触发语：「生成用例」+ 目标 URL + 凭证引用（本地 env 变量名）。两种产出路径：**探索生成**（默认）与真实操作**录制**（W05）。
+
+**探索生成步骤**：
+
+1. **读取目标与凭证**：从用户给的 URL 与凭证引用读取目标信息。凭证只读本地 env 变量名，明文现场读取、用完即弃，绝不写入用例或报告。
+2. **受控浏览器探索**：打开 URL，按主流程逐页观察，记录每一步的 `id`/`name`/`action`/定位/输入/`expect`/`evidence`，结构对齐 `assets/case-template.yaml`。定位按 `references/conventions.md` 的优先级选（role+name → 文本 → data-testid → CSS → XPath）；只用可观测条件判断页面稳定，不用 sleep。
+3. **标注预期可信度**（每一步 `expect` 必填）：
+   - `Observed`：探索中实际看到的状态（可见文案、元素出现/消失、URL 变化）——可作为通过条件。
+   - `Rule Based`：由明确业务规则推导（如"登录成功后应跳转到列表页"）——可作为通过条件。
+   - `Unknown`：无法确证的预期——**不可直接判为通过**，组装时会自动列入 `pending_human`，门禁①固化前必须人工补全。
+   - 规则：探索时拿不准就标 `Unknown`，不要猜；缺失 `confidence` 由组装器兜底为 `Unknown`。
+4. **组装草稿**：把探索轨迹交给 `scripts/draft_case.py` 的 `build_draft_case()` 组装——它负责补默认可信度、收集 `pending_human`、拒绝明文凭证字段。草稿状态固定 `draft`，`regression.enabled=false`，**不可直接执行**。
+5. **落盘**：用 `write_draft()` 写入 `cases/<name>.yaml`。在对话中回报：产出路径、步骤数、`pending_human` 清单（提示人工需补全哪些预期）。
+6. **录制路径**（W05）：按用户描述逐步真实操作浏览器，每一步立即追加轨迹，结束后同样走 `build_draft_case()` 拼成草稿；定位与断言来自实测，质量高于纯探索。
+
+**门禁**：本阶段只产出「草稿」。未经门禁①（阶段 2）人工固化，任何草稿都不得被执行（`is_executable()` 对草稿恒为 False）。
 
 ### 阶段 2 · 人工固化（门禁①）
 
@@ -74,10 +85,13 @@ agent_created: true
 - `references/conventions.md`：定位、等待、断言、归因、清理规范。
 - `references/safety.md`：写操作策略与提示注入边界。
 - `references/workbench.md`：Page 模板联动与已知坑（可选 GUI 时读）。
+- `scripts/case_schema.py`：用例结构校验（W03）。
+- `scripts/draft_case.py`：探索轨迹 → 草稿用例组装、默认可信度补全、明文凭证拦截（W04）。
 - `scripts/render_report.py`：结果 JSON → Markdown + HTML。
 - `scripts/init_workbench.py`：Page 与数据表初始化（可选 GUI 时读）。
-- `cases/`：示例用例。
+- `cases/`：草稿与固化用例。
+- `tests/`：pytest 单测（W03 schema、W04 草稿组装）。
 
 ## 当前状态
 
-本文件为骨架（W01）。各阶段细节与脚本将随工作切片 W02–W12 逐步补全；未完成的资源文件在对应切片中实现。
+已完成 W01–W04：仓库骨架、规范文档、用例模板与 schema 校验、探索生成流程。阶段 1 的探索生成路径可用（录制增强见 W05）；阶段 2–5 的细节与脚本随 W06–W12 补全。
