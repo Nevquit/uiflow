@@ -1,0 +1,15 @@
+{
+  "project_path": "C:/path/to/your/project",
+  "page_id": "",
+  "tables": {
+    "cases": "",
+    "runs": "",
+    "assertions": "",
+    "env_configs": "",
+    "steps": ""
+  },
+  "regression": {
+    "schedule": "0 9 * * 1-5"
+  },
+  "_note": "初始化后由 Agent 回填 page_id 与 tables 的真实 ID。此文件为模板，实际 workbench.config.json 不入库。"
+}

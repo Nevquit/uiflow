@@ -1,0 +1,22 @@
+# 本地凭证与配置（明文绝不入库）
+.env
+*.env.local
+workbench.config.json
+credentials/
+
+# 运行时产物
+shots/
+reports/
+runs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# 系统
+.DS_Store
+Thumbs.db
