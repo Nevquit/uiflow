@@ -338,13 +338,13 @@ http://127.0.0.1:8765/
 
 按你的要求，本地已安装物已全部清除，当前是一台「干净机器」：
 
-- 仓库：`C:/Users/hg/WorkBuddy/2026-12-11-11-25-43/uiflow`（源码、用例、测试、指南均保留）
+- 仓库：`<你的工作目录>/uiflow`（源码、用例、测试、指南均保留）
 - 远端：`https://github.com/Nevquit/uiflow.git`
 - `.venv/` 已删除；`reports/`、`shots/` 已删除，会在首次运行时自动重建
 - 用户级 `~/.workbuddy/skills/` 下三个技能（旧 `ui-smoke-test`、`westockdata`、`k12-smart-teacher__skillhub`）已送入回收站
-- 三个技能的备份在 `C:/Users/hg/WorkBuddy/2026-12-11-11-25-43/cleanup-backup-20261211-1940/`，确认不再需要后可自行删除
+- 三个技能的备份在本地 `cleanup-backup-20261211-1940/`，确认不再需要后可自行删除
 - `uiflow WordPal 定时回归` automation 已删除；另一条无关 automation 保留
 - 8765 无监听进程；没有启动 8000
 - 没有已绑定的 WorkBuddy Connector
 
-因此，你现在按第 1 节从零装一遍，正好可以完整验证这份指南。指南文件与 README/SKILL 的文档修正尚未提交，按你「一功能一推送」的习惯，确认后再单独提交即可。
+因此，你现在按第 1 节从零装一遍，正好可以完整验证这份指南。本地清理是一次性操作，不属于仓库功能；指南与文档修正已单独提交推送。
