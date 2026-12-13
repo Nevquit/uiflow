@@ -63,8 +63,6 @@ Git Bash：
 - `requirements.txt` 只含 `pytest` 和 `PyYAML`；Playwright 需要单独装。
 - 本机回归用系统 Edge，脚本默认 `channel="msedge"`，**不需要**下载 Chromium。
 - CI runner 用 `channel="chromium"`，CI 模板里会执行 `playwright install --with-deps chromium`。
-- 如果 pip 拉包 502，加代理：`--proxy http://127.0.0.1:7897`。
-- 本项目此前 `pip install playwright` 曾因 CDN 502 失败，最终用代理成功；浏览器改为系统 Edge 后不再依赖 Chromium 下载。
 
 ### 1.3 自检
 
@@ -322,8 +320,6 @@ http://127.0.0.1:8765/
 
 | 现象 | 处理 |
 |---|---|
-| pip 拉包 502 | 加 `--proxy http://127.0.0.1:7897` |
-| Playwright 下载 Chromium 502 | 本机改用系统 Edge `channel="msedge"` |
 | 同名按钮 strict mode 报错 | driver 已取 `.first`，不要改回严格匹配 |
 | 断言读到「正在加载…」 | 用 `stabilize` 等可观测条件，不加固定 sleep |
 | `ERR_CONNECTION_CLOSED` | 回归入口已对 goto 重试 3 次；仍失败按环境未就绪归因 |

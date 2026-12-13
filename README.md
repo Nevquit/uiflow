@@ -178,7 +178,7 @@ python -m pytest -q
 ```
 
 也可不激活、直接用虚拟环境解释器：`./.venv/Scripts/python.exe -m pytest -q`。
-若 pip 拉取失败，检查本机代理设置（本开发环境代理端口为 7897）。
+若 pip 拉取失败，检查本机网络或代理设置。
 
 ## 已知边界
 
